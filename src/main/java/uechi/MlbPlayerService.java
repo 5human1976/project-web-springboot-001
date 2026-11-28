@@ -46,10 +46,8 @@ public class MlbPlayerService {
     // 年齢計算に使用する日本のタイムゾーンを定義します。
     private static final ZoneId JST = ZoneId.of("Asia/Tokyo");
 
-    // 接続タイムアウト10秒のHTTPクライアントを作成して再利用します。
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
+    // Springが管理する共通のHTTPクライアントを保持します。
+    private final HttpClient httpClient;
 
     // Springが用意するJSON解析用オブジェクトを保持します。
     private final JsonMapper jsonMapper;
@@ -57,10 +55,12 @@ public class MlbPlayerService {
     /**
      * 選手情報の解析に使用するJSON解析用オブジェクトを受け取ります。
      *
+     * @param httpClient Springが注入する共通のHTTPクライアント
      * @param jsonMapper Springが注入するJSON解析用オブジェクト
      */
-    public MlbPlayerService(JsonMapper jsonMapper) {
-        // 注入されたJSON解析用オブジェクトを設定します。
+    public MlbPlayerService(HttpClient httpClient, JsonMapper jsonMapper) {
+        // 注入されたHTTPクライアントとJSON解析用オブジェクトを設定します。
+        this.httpClient = httpClient;
         this.jsonMapper = jsonMapper;
     }
 

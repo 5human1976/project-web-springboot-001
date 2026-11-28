@@ -54,10 +54,8 @@ public class MlbGameService {
     // 画面で利用しやすい日本時間の日時書式を定義します。
     private static final DateTimeFormatter JST_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    // 接続タイムアウトを設定したHTTPクライアントを1つ作成し、API通信で再利用します。
-    private final HttpClient httpClient = HttpClient.newBuilder()
-            .connectTimeout(Duration.ofSeconds(10))
-            .build();
+    // Springが管理する共通のHTTPクライアントを保持します。
+    private final HttpClient httpClient;
 
     // Springが用意するJacksonのJSON解析用オブジェクトを保持します。
     private final JsonMapper jsonMapper;
@@ -65,10 +63,12 @@ public class MlbGameService {
     /**
      * MLB APIのレスポンス解析に使用するJacksonのオブジェクトを受け取ります。
      *
+     * @param httpClient Springが注入する共通のHTTPクライアント
      * @param jsonMapper Springが注入するJSON解析用オブジェクト
      */
-    public MlbGameService(JsonMapper jsonMapper) {
-        // Springから渡されたJSON解析用オブジェクトをフィールドに設定します。
+    public MlbGameService(HttpClient httpClient, JsonMapper jsonMapper) {
+        // 注入されたHTTPクライアントとJSON解析用オブジェクトを設定します。
+        this.httpClient = httpClient;
         this.jsonMapper = jsonMapper;
     }
 

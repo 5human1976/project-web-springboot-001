@@ -12,7 +12,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.ui.ExtendedModelMap;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -25,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
  * チームService分離後の欠損値・重複排除・並び順・エラー処理を確認します。
  *
  * 【作成日】2026-11-28
- * 【最終更新日】2026-11-28
+ * 【最終更新日】2026-11-29
  *
  * @author masa
  * @version 1.0
@@ -35,9 +34,8 @@ class MlbTeamServiceTests {
     @Test
     void preservesProfileAndRosterBehavior() throws Exception {
         // 通信をモックに置き換え、プロフィールの必須IDと欠損項目を確認します。
-        var service = new MlbTeamService(new JsonMapper());
         var client = mock(HttpClient.class);
-        ReflectionTestUtils.setField(service, "httpClient", client);
+        var service = new MlbTeamService(client, new JsonMapper());
         HttpResponse<String> response = mock(HttpResponse.class);
         when(client.send(any(HttpRequest.class),
                 ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);

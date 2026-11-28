@@ -3,6 +3,7 @@ package uechi;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import java.net.http.HttpClient;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneId;
@@ -22,7 +23,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 選手Serviceの年齢・単位変換と独立したエラー処理を確認するクラスです。
  *
  * 【作成日】2026-11-28
- * 【最終更新日】2026-11-28
+ * 【最終更新日】2026-11-29
  *
  * @author masa
  * @version 1.0
@@ -31,7 +32,7 @@ class MlbPlayerServiceTests {
     @Test
     void preservesAgeAndUnitConversions() {
         // 日本時間の当日を基準に、誕生日前後と不正な日付の処理を確認します。
-        var service = new MlbPlayerService(new JsonMapper());
+        var service = new MlbPlayerService(mock(HttpClient.class), new JsonMapper());
         var today = LocalDate.now(ZoneId.of("Asia/Tokyo"));
         assertEquals(Integer.valueOf(Period.between(LocalDate.of(1994, 7, 5), today).getYears()),
                 ReflectionTestUtils.<Integer>invokeMethod(service, "calculateAge", "1994-07-05"));

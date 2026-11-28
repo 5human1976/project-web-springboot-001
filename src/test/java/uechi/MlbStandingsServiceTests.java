@@ -3,6 +3,7 @@ package uechi;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -11,7 +12,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentMatchers;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.ui.ExtendedModelMap;
 
 import tools.jackson.databind.json.JsonMapper;
@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 順位表Serviceの分離後も並び順・欠損値・例外処理を維持することを確認します。
  *
  * 【作成日】2026-11-28
- * 【最終更新日】2026-11-28
+ * 【最終更新日】2026-11-29
  *
  * @author masa
  * @version 1.0
@@ -34,9 +34,8 @@ class MlbStandingsServiceTests {
     @Test
     void preservesSortingMissingValuesAndRequest() throws Exception {
         // HTTP通信をモックに置き換え、順序を入れ替えたレスポンスを返します。
-        var service = new MlbStandingsService(new JsonMapper());
         var client = mock(HttpClient.class);
-        ReflectionTestUtils.setField(service, "httpClient", client);
+        var service = new MlbStandingsService(client, new JsonMapper());
         HttpResponse<String> response = mock(HttpResponse.class);
         when(client.send(any(HttpRequest.class),
                 ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenReturn(response);
@@ -80,11 +79,26 @@ class MlbStandingsServiceTests {
     }
 
     @Test
+    void preservesIOExceptionAndRequestConditions() throws Exception {
+        // 通信失敗を再現し、GETと20秒のタイムアウトを確認します。
+        var client = mock(HttpClient.class);
+        var service = new MlbStandingsService(client, new JsonMapper());
+        var cause = new IOException("test connection failure");
+        when(client.send(any(HttpRequest.class),
+                ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenThrow(cause);
+        var failure = assertThrows(IllegalStateException.class, () -> service.getStandings(2025));
+        assertSame(cause, failure.getCause());
+        assertFalse(Thread.currentThread().isInterrupted());
+        verify(client).send(argThat(request -> request.method().equals("GET")
+                && request.timeout().orElseThrow().equals(Duration.ofSeconds(20))),
+                ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+    }
+
+    @Test
     void restoresInterruptStatus() throws Exception {
         // 通信の割り込みを再現し、復元されたフラグを確認してから解除します。
-        var service = new MlbStandingsService(new JsonMapper());
         var client = mock(HttpClient.class);
-        ReflectionTestUtils.setField(service, "httpClient", client);
+        var service = new MlbStandingsService(client, new JsonMapper());
         when(client.send(any(HttpRequest.class),
                 ArgumentMatchers.<HttpResponse.BodyHandler<String>>any())).thenThrow(new InterruptedException());
         try {

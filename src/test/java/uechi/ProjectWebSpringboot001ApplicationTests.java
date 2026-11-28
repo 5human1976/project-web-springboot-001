@@ -1,5 +1,13 @@
 package uechi;
 
+import static org.junit.jupiter.api.Assertions.*;
+
+import java.net.http.HttpClient;
+import java.time.Duration;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -12,13 +20,31 @@ import org.springframework.boot.test.context.SpringBootTest;
  * アプリケーションの設定や依存関係による初期化エラーの検出に使用します。
  *
  * 【作成日】2026-09-23
- * 【最終更新日】2026-09-24
+ * 【最終更新日】2026-11-29
  *
  * @author masa
  * @version 1.0
  */
 @SpringBootTest
 class ProjectWebSpringboot001ApplicationTests {
+    @Autowired
+    private ApplicationContext context;
+
+    @Test
+    void sharesSingleHttpClientWithTenSecondConnectTimeout() {
+        // HTTPクライアントが1つだけ登録され、接続タイムアウトが10秒であることを確認します。
+        var clients = context.getBeansOfType(HttpClient.class);
+        assertEquals(1, clients.size());
+        var client = clients.get("mlbHttpClient");
+        assertNotNull(client);
+        assertEquals(Duration.ofSeconds(10), client.connectTimeout().orElseThrow());
+
+        // 4つのServiceに同一オブジェクトが注入されることを確認します。
+        for (Class<?> type : new Class<?>[] {MlbGameService.class, MlbPlayerService.class,
+                MlbTeamService.class, MlbStandingsService.class}) {
+            assertSame(client, ReflectionTestUtils.getField(context.getBean(type), "httpClient"));
+        }
+    }
 
 	/**
 	 * アプリケーションコンテキストが正常に初期化できることを確認します。

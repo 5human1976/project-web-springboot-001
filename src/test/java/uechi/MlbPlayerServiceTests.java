@@ -72,7 +72,7 @@ class MlbPlayerServiceTests {
                 when(player.getPlayerPitchingYearByYear(660271)).thenThrow(new IllegalStateException());
             }
             var model = new ExtendedModelMap();
-            var controller = new MlbController(api, standings, team, player);
+            var controller = new MlbController(api, standings, team, player, mock(MlbPostseasonService.class));
             assertEquals("mlb-player", controller.player(660271, 119L, 2025, "standings",
                     824474L, LocalDate.of(2026, 8, 21), model));
             assertEquals(failed == 0, model.containsAttribute("errorMessage"));

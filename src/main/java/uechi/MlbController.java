@@ -25,7 +25,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * 順位表画面では指定年度を検証し、年度別の地区順位と年度の選択肢を渡します。
  *
  * 【作成日】2026-10-21
- * 【最終更新日】2026-11-28
+ * 【最終更新日】2026-11-29
  *
  * @author masa
  * @version 1.0
@@ -45,6 +45,9 @@ public class MlbController {
     // 選手プロフィールと年度別成績の取得を担当するServiceを保持します。
     private final MlbPlayerService mlbPlayerService;
 
+    // ポストシーズンの取得を担当するServiceを保持します。
+    private final MlbPostseasonService mlbPostseasonService;
+
     /**
      * 試合情報の取得に使用するServiceを受け取ります。
      *
@@ -52,14 +55,17 @@ public class MlbController {
      * @param mlbStandingsService Springが注入する順位表のService
      * @param mlbTeamService Springが注入するチーム情報のService
      * @param mlbPlayerService Springが注入する選手情報のService
+     * @param mlbPostseasonService Springが注入するポストシーズンのService
      */
     public MlbController(MlbGameService mlbGameService, MlbStandingsService mlbStandingsService,
-            MlbTeamService mlbTeamService, MlbPlayerService mlbPlayerService) {
+            MlbTeamService mlbTeamService, MlbPlayerService mlbPlayerService,
+            MlbPostseasonService mlbPostseasonService) {
         // Springから渡されたServiceをフィールドに設定します。
         this.mlbGameService = mlbGameService;
         this.mlbStandingsService = mlbStandingsService;
         this.mlbTeamService = mlbTeamService;
         this.mlbPlayerService = mlbPlayerService;
+        this.mlbPostseasonService = mlbPostseasonService;
     }
 
     /**
@@ -280,6 +286,27 @@ public class MlbController {
         }
         // レギュラーシーズン順位表のビュー名を返します。
         return "mlb-standings";
+    }
+
+    /**
+     * 2025年のポストシーズン一覧を画面へ渡します。
+     *
+     * @param model 画面に渡すデータを保持するモデル
+     * @return ポストシーズン一覧のビュー名
+     */
+    @GetMapping("/mlb/postseason")
+    public String postseason(Model model) {
+        // 固定年度を取得の成否にかかわらず画面へ渡します。
+        int season = 2025;
+        model.addAttribute("season", season);
+        try {
+            // 表示順に整えたシリーズ一覧を取得し、空結果も正常として扱います。
+            model.addAttribute("series", mlbPostseasonService.getPostseasonSeries(season));
+        } catch (IllegalStateException e) {
+            // 取得失敗時も同じ画面にエラーメッセージと戻るリンクを表示します。
+            model.addAttribute("errorMessage", "MLBポストシーズン情報の取得に失敗しました。");
+        }
+        return "mlb-postseason";
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

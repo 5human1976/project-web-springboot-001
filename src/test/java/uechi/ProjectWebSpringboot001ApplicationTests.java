@@ -39,9 +39,9 @@ class ProjectWebSpringboot001ApplicationTests {
         assertNotNull(client);
         assertEquals(Duration.ofSeconds(10), client.connectTimeout().orElseThrow());
 
-        // 4つのServiceに同一オブジェクトが注入されることを確認します。
+        // 5つのServiceに同一オブジェクトが注入されることを確認します。
         for (Class<?> type : new Class<?>[] {MlbGameService.class, MlbPlayerService.class,
-                MlbTeamService.class, MlbStandingsService.class}) {
+                MlbTeamService.class, MlbStandingsService.class, MlbPostseasonService.class}) {
             assertSame(client, ReflectionTestUtils.getField(context.getBean(type), "httpClient"));
         }
     }

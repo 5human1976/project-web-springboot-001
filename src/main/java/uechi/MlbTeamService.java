@@ -30,7 +30,7 @@ import tools.jackson.databind.json.JsonMapper;
  * JSONを解析し、チーム詳細画面の表示用データを返します。
  *
  * 【作成日】2026-11-28
- * 【最終更新日】2026-11-28
+ * 【最終更新日】2026-11-29
  *
  * @author masa
  * @version 1.0
@@ -95,9 +95,9 @@ public class MlbTeamService {
                 throw new IOException("チームIDが一致しません。");
             }
             // 欠損した文字列をハイフンに補完し、画面用の基本情報を作成します。
-            return new MlbTeamProfile(teamId, getProfileText(team.path("name")),
-                    getProfileText(team.path("abbreviation")), getProfileText(team.path("league").path("name")),
-                    getProfileText(team.path("division").path("name")), getProfileText(team.path("venue").path("name")));
+            return new MlbTeamProfile(teamId, MlbJsonUtils.getProfileText(team.path("name")),
+                    MlbJsonUtils.getProfileText(team.path("abbreviation")), MlbJsonUtils.getProfileText(team.path("league").path("name")),
+                    MlbJsonUtils.getProfileText(team.path("division").path("name")), MlbJsonUtils.getProfileText(team.path("venue").path("name")));
         } catch (InterruptedException e) {
             // 中断状態を復元し、呼び出し元へ取得失敗を通知します。
             Thread.currentThread().interrupt();
@@ -143,7 +143,7 @@ public class MlbTeamService {
                 JsonNode id = entry.path("person").path("id");
                 Long playerId = id.isIntegralNumber() && id.canConvertToLong() && id.asLong() > 0
                         ? id.asLong() : null;
-                String name = getProfileText(entry.path("person").path("fullName"));
+                String name = MlbJsonUtils.getProfileText(entry.path("person").path("fullName"));
                 if (playerId == null && "-".equals(name)) {
                     continue;
                 }
@@ -152,8 +152,8 @@ public class MlbTeamService {
                     continue;
                 }
                 players.add(new MlbTeamRosterPlayer(playerId, name,
-                        getProfileText(entry.path("jerseyNumber")),
-                        getProfileText(entry.path("position").path("name"))));
+                        MlbJsonUtils.getProfileText(entry.path("jerseyNumber")),
+                        MlbJsonUtils.getProfileText(entry.path("position").path("name"))));
             }
             // APIの返却順に依存せず、選手名の昇順に並べて返します。
             players.sort(Comparator.comparing(MlbTeamRosterPlayer::getPlayerName));
@@ -166,11 +166,5 @@ public class MlbTeamService {
             // 通信とJSON解析の失敗を既存の例外形式で通知します。
             throw new IllegalStateException("年度別選手一覧の取得に失敗しました。", e);
         }
-    }
-
-    private String getProfileText(JsonNode node) {
-        // 文字列だけを取り出して前後の空白を除き、表示できない値をハイフンにします。
-        String value = node.isString() ? node.asString("").strip() : "";
-        return value.isEmpty() ? "-" : value;
     }
 }

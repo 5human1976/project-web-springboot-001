@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 年齢や身長・体重を表示用に変換し、成績を年度順で返します。
  *
  * 【作成日】2026-11-28
- * 【最終更新日】2026-11-28
+ * 【最終更新日】2026-11-29
  *
  * @author masa
  * @version 1.0
@@ -108,7 +108,7 @@ public class MlbPlayerService {
             // 出身地の存在する文字列だけを順に結合し、不要なカンマを除きます。
             List<String> birthParts = new ArrayList<>();
             for (String field : List.of("birthCity", "birthStateProvince", "birthCountry")) {
-                String part = getProfileText(person.path(field));
+                String part = MlbJsonUtils.getProfileText(person.path(field));
                 if (!"-".equals(part)) {
                     birthParts.add(part);
                 }
@@ -116,13 +116,13 @@ public class MlbPlayerService {
             String birthPlace = birthParts.isEmpty() ? "-" : String.join(", ", birthParts);
 
             // APIの投打コードを画面用の日本語に変換し、不明なコードはハイフンにします。
-            String batSide = switch (getProfileText(person.path("batSide").path("code"))) {
+            String batSide = switch (MlbJsonUtils.getProfileText(person.path("batSide").path("code"))) {
                 case "R" -> "右打";
                 case "L" -> "左打";
                 case "S" -> "両打";
                 default -> "-";
             };
-            String pitchHand = switch (getProfileText(person.path("pitchHand").path("code"))) {
+            String pitchHand = switch (MlbJsonUtils.getProfileText(person.path("pitchHand").path("code"))) {
                 case "R" -> "右投";
                 case "L" -> "左投";
                 default -> "-";
@@ -134,21 +134,21 @@ public class MlbPlayerService {
                     ? weightNode.asInt() : null;
 
             // 身長と体重をcm・kgの整数に変換し、変換できない値はnullにします。
-            Integer heightCm = convertHeightToCm(getProfileText(person.path("height")));
+            Integer heightCm = convertHeightToCm(MlbJsonUtils.getProfileText(person.path("height")));
             Integer weightKg = convertWeightToKg(weightLb);
 
             // 生年月日から日本時間の当日時点の満年齢を計算します。
-            String birthDate = getProfileText(person.path("birthDate"));
+            String birthDate = MlbJsonUtils.getProfileText(person.path("birthDate"));
             Integer age = calculateAge(birthDate);
 
             // 文字列の欠損をハイフンにそろえ、プロフィールとしてまとめて返します。
-            return new MlbPlayerProfile(id.asLong(), getProfileText(person.path("fullName")),
-                    getProfileText(person.path("primaryNumber")),
-                    getProfileText(person.path("currentTeam").path("name")),
-                    getProfileText(person.path("primaryPosition").path("name")),
+            return new MlbPlayerProfile(id.asLong(), MlbJsonUtils.getProfileText(person.path("fullName")),
+                    MlbJsonUtils.getProfileText(person.path("primaryNumber")),
+                    MlbJsonUtils.getProfileText(person.path("currentTeam").path("name")),
+                    MlbJsonUtils.getProfileText(person.path("primaryPosition").path("name")),
                     batSide, pitchHand, birthDate, age, birthPlace,
                     heightCm, weightKg,
-                    getProfileText(person.path("mlbDebutDate")));
+                    MlbJsonUtils.getProfileText(person.path("mlbDebutDate")));
         } catch (InterruptedException e) {
             // 割り込み状態を復元し、通信が中断されたことをControllerへ通知します。
             Thread.currentThread().interrupt();
@@ -158,7 +158,6 @@ public class MlbPlayerService {
             throw new IllegalStateException("MLB選手プロフィールの取得に失敗しました。", e);
         }
     }
-
 
     /**
      * 選手の年度別打撃成績を古い年度から順に返します。
@@ -205,12 +204,12 @@ public class MlbPlayerService {
                 // 各年度の成績を取得し、項目の欠損はnullまたはハイフンで保持します。
                 for (JsonNode split : splits) {
                     JsonNode stat = split.path("stat");
-                    seasons.add(new MlbPlayerHittingSeason(getProfileText(split.path("season")),
-                            getBattingStat(stat, "gamesPlayed"), getBattingStat(stat, "atBats"),
-                            getBattingStat(stat, "hits"), getBattingStat(stat, "homeRuns"),
-                            getBattingStat(stat, "rbi"), getBattingStat(stat, "baseOnBalls"),
-                            getBattingStat(stat, "strikeOuts"), getBattingStat(stat, "stolenBases"),
-                            getProfileText(stat.path("avg")), getProfileText(stat.path("ops"))));
+                    seasons.add(new MlbPlayerHittingSeason(MlbJsonUtils.getProfileText(split.path("season")),
+                            MlbJsonUtils.getBattingStat(stat, "gamesPlayed"), MlbJsonUtils.getBattingStat(stat, "atBats"),
+                            MlbJsonUtils.getBattingStat(stat, "hits"), MlbJsonUtils.getBattingStat(stat, "homeRuns"),
+                            MlbJsonUtils.getBattingStat(stat, "rbi"), MlbJsonUtils.getBattingStat(stat, "baseOnBalls"),
+                            MlbJsonUtils.getBattingStat(stat, "strikeOuts"), MlbJsonUtils.getBattingStat(stat, "stolenBases"),
+                            MlbJsonUtils.getProfileText(stat.path("avg")), MlbJsonUtils.getProfileText(stat.path("ops"))));
                 }
             }
 
@@ -274,13 +273,13 @@ public class MlbPlayerService {
                 // 各年度の成績を取得し、項目の欠損はnullまたはハイフンで保持します。
                 for (JsonNode split : splits) {
                     JsonNode stat = split.path("stat");
-                    seasons.add(new MlbPlayerPitchingSeason(getProfileText(split.path("season")),
-                            getBattingStat(stat, "gamesPlayed"), getBattingStat(stat, "gamesStarted"),
-                            getBattingStat(stat, "wins"), getBattingStat(stat, "losses"),
-                            getBattingStat(stat, "saves"), getProfileText(stat.path("era")),
-                            getProfileText(stat.path("inningsPitched")), getBattingStat(stat, "hits"),
-                            getBattingStat(stat, "earnedRuns"), getBattingStat(stat, "baseOnBalls"),
-                            getBattingStat(stat, "strikeOuts"), getProfileText(stat.path("whip"))));
+                    seasons.add(new MlbPlayerPitchingSeason(MlbJsonUtils.getProfileText(split.path("season")),
+                            MlbJsonUtils.getBattingStat(stat, "gamesPlayed"), MlbJsonUtils.getBattingStat(stat, "gamesStarted"),
+                            MlbJsonUtils.getBattingStat(stat, "wins"), MlbJsonUtils.getBattingStat(stat, "losses"),
+                            MlbJsonUtils.getBattingStat(stat, "saves"), MlbJsonUtils.getProfileText(stat.path("era")),
+                            MlbJsonUtils.getProfileText(stat.path("inningsPitched")), MlbJsonUtils.getBattingStat(stat, "hits"),
+                            MlbJsonUtils.getBattingStat(stat, "earnedRuns"), MlbJsonUtils.getBattingStat(stat, "baseOnBalls"),
+                            MlbJsonUtils.getBattingStat(stat, "strikeOuts"), MlbJsonUtils.getProfileText(stat.path("whip"))));
                 }
             }
 
@@ -330,7 +329,6 @@ public class MlbPlayerService {
         }
     }
 
-
     /**
      * フィート・インチ形式の身長をcmに換算し、四捨五入した整数を返します。
      * 未設定や不正形式、整数の範囲を超える場合はnullを返します。
@@ -369,17 +367,5 @@ public class MlbPlayerService {
     private Integer convertWeightToKg(Integer weightLb) {
         // 未設定の値は保持し、設定された体重をkgに変換して四捨五入します。
         return weightLb == null ? null : (int) Math.round(weightLb * 0.45359237);
-    }
-
-    private String getProfileText(JsonNode node) {
-        // 文字列だけを取り出して前後の空白を除き、表示できない値をハイフンにします。
-        String value = node.isString() ? node.asString("").strip() : "";
-        return value.isEmpty() ? "-" : value;
-    }
-
-    private Integer getBattingStat(JsonNode batting, String fieldName) {
-        // 整数型とIntegerの範囲を確認し、欠損や不正値を0に変換せずnullとして扱います。
-        JsonNode value = batting.path(fieldName);
-        return value.isIntegralNumber() && value.canConvertToInt() ? value.asInt() : null;
     }
 }

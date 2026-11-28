@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
  * JSONを解析し、地区順・地区順位順の表示用データを返します。
  *
  * 【作成日】2026-11-28
- * 【最終更新日】2026-11-28
+ * 【最終更新日】2026-11-29
  *
  * @author masa
  * @version 1.0
@@ -121,11 +121,11 @@ public class MlbStandingsService {
                     }
                     // 順位の文字列を変換し、勝敗の0と欠損値を区別して保持します。
                     teams.add(new MlbStandingTeam(id.asLong(),
-                            getProfileText(teamRecord.path("team").path("name")),
+                            MlbJsonUtils.getProfileText(teamRecord.path("team").path("name")),
                             parseDivisionRank(teamRecord.path("divisionRank")),
-                            getBattingStat(teamRecord, "wins"), getBattingStat(teamRecord, "losses"),
-                            getProfileText(teamRecord.path("winningPercentage")),
-                            getProfileText(teamRecord.path("gamesBack"))));
+                            MlbJsonUtils.getBattingStat(teamRecord, "wins"), MlbJsonUtils.getBattingStat(teamRecord, "losses"),
+                            MlbJsonUtils.getProfileText(teamRecord.path("winningPercentage")),
+                            MlbJsonUtils.getProfileText(teamRecord.path("gamesBack"))));
                 }
                 // 不正・欠損順位は末尾に置き、空のteamRecordsも正常結果として保持します。
                 teams.sort(Comparator.comparing(MlbStandingTeam::getDivisionRank,
@@ -159,17 +159,5 @@ public class MlbStandingsService {
             // 不正形式や整数範囲外の順位でも、他のチームの表示を継続します。
             return null;
         }
-    }
-
-    private String getProfileText(JsonNode node) {
-        // 文字列だけを取り出して前後の空白を除き、表示できない値をハイフンにします。
-        String value = node.isString() ? node.asString("").strip() : "";
-        return value.isEmpty() ? "-" : value;
-    }
-
-    private Integer getBattingStat(JsonNode batting, String fieldName) {
-        // 整数型とIntegerの範囲を確認し、欠損や不正値を0に変換せずnullとして扱います。
-        JsonNode value = batting.path(fieldName);
-        return value.isIntegralNumber() && value.canConvertToInt() ? value.asInt() : null;
     }
 }

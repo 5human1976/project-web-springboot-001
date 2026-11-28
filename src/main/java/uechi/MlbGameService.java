@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
  * API通信とJSON解析、日時変換、重複排除を担当します。
  *
  * 【作成日】2026-11-28
- * 【最終更新日】2026-11-28
+ * 【最終更新日】2026-11-29
  *
  * @author masa
  * @version 1.0
@@ -208,7 +208,6 @@ public class MlbGameService {
             Long homeTeamId = homeTeamIdNode.isIntegralNumber() && homeTeamIdNode.canConvertToLong()
                     && homeTeamIdNode.asLong() > 0 ? homeTeamIdNode.asLong() : null;
 
-
             // 試合の基本情報を取得し、未設定の文字列にはハイフンを設定します。
             String awayTeam = gameData.path("teams").path("away").path("name").asString("-");
             String homeTeam = gameData.path("teams").path("home").path("name").asString("-");
@@ -274,7 +273,6 @@ public class MlbGameService {
         }
     }
 
-
     /**
      * 1チーム分のboxscoreから野手情報と投球成績を取得し、投手を元の登板順で分類します。
      * 名前が欠けた投手がいても、他の投手を先発や最終登板へ繰り上げません。
@@ -319,9 +317,9 @@ public class MlbGameService {
                 // 同じboxscoreの試合別打撃成績を取得し、整数以外や未設定の項目はnullにします。
                 JsonNode batting = players.path("ID" + playerId).path("stats").path("batting");
                 MlbBatter batter = new MlbBatter(playerId, battingSlot, name, substitutionOrder > 0, substitutionOrder,
-                        getBattingStat(batting, "atBats"), getBattingStat(batting, "hits"),
-                        getBattingStat(batting, "homeRuns"), getBattingStat(batting, "baseOnBalls"),
-                        getBattingStat(batting, "stolenBases"));
+                        MlbJsonUtils.getBattingStat(batting, "atBats"), MlbJsonUtils.getBattingStat(batting, "hits"),
+                        MlbJsonUtils.getBattingStat(batting, "homeRuns"), MlbJsonUtils.getBattingStat(batting, "baseOnBalls"),
+                        MlbJsonUtils.getBattingStat(batting, "stolenBases"));
 
                 // 交代順が0なら先発、それ以外は途中出場として別のリストに追加します。
                 if (batter.isSubstitute()) {
@@ -358,19 +356,6 @@ public class MlbGameService {
 
         // 該当する選手がいない場合は空リストやnullを持つチーム情報を返します。
         return new MlbTeamPlayers(startingBatters, substituteBatters, startingPitcher, reliefPitchers, finalPitcher);
-    }
-
-    /**
-     * 指定された打撃成績を返し、Integerで保持できない値はnullにします。
-     *
-     * @param batting 試合別打撃成績
-     * @param fieldName 取得する成績の項目名
-     * @return 整数の成績。未設定、整数以外、範囲外の場合はnull
-     */
-    private Integer getBattingStat(JsonNode batting, String fieldName) {
-        // 整数型とIntegerの範囲を確認し、欠損や不正値を0に変換せずnullとして扱います。
-        JsonNode value = batting.path(fieldName);
-        return value.isIntegralNumber() && value.canConvertToInt() ? value.asInt() : null;
     }
 
     /**

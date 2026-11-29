@@ -25,13 +25,15 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * 順位表画面では指定年度を検証し、年度別の地区順位と年度の選択肢を渡します。
  *
  * 【作成日】2026-10-21
- * 【最終更新日】2026-11-29
+ * 【最終更新日】2026-11-30
  *
  * @author masa
  * @version 1.0
  */
 @Controller
 public class MlbController {
+
+    private static final int POSTSEASON_SEASON = 2025;
 
     // MLB試合情報の取得を担当するServiceを保持します。
     private final MlbGameService mlbGameService;
@@ -104,6 +106,8 @@ public class MlbController {
      * 指定された試合の詳細情報と一覧へ戻るための対象日を画面に渡します。
      *
      * @param gamePk URLのパスに含まれるMLBの試合識別ID
+     * @param from 戻り先の判定に使用する遷移元
+     * @param postseasonSeason ポストシーズンの年度。未指定または不正な場合は無効
      * @param targetDate 一覧へ戻る際の検索対象日。未指定の場合はnull
      * @param model 画面に渡すデータを保持するモデル
      * @return 試合詳細のテンプレートを指定するビュー名
@@ -111,11 +115,17 @@ public class MlbController {
     @GetMapping("/mlb/game/{gamePk}")
     public String detail(
             @PathVariable("gamePk") long gamePk,
+            @RequestParam(name = "from", required = false) String from,
+            @RequestParam(name = "postseasonSeason", required = false) String postseasonSeason,
             @RequestParam(name = "targetDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate targetDate,
             Model model) {
         // 一覧へ戻る際の対象日を、詳細取得の成否にかかわらず画面へ渡します。
         model.addAttribute("targetDate", targetDate);
+
+        // 試合IDと検証済みの遷移元情報を、API取得前に画面へ渡します。
+        model.addAttribute("gamePk", gamePk);
+        preparePostseasonNavigation(from, postseasonSeason, model);
 
         try {
             // URLの試合IDをServiceへ渡し、取得した詳細情報をモデルに設定します。
@@ -138,6 +148,7 @@ public class MlbController {
      * @param teamId 戻り先のチームID。未指定の場合はnull
      * @param season チーム詳細で選択した年度。未指定の場合はnull
      * @param from 戻り先の判定に使用する遷移元。順位表からの場合はstandings
+     * @param postseasonSeason ポストシーズンの年度。未指定または不正な場合は無効
      * @param gamePk 戻り先の試合ID。未指定の場合はnull
      * @param targetDate 一覧へ戻る際の検索対象日。未指定の場合はnull
      * @param model 画面に渡すデータを保持するモデル
@@ -149,6 +160,7 @@ public class MlbController {
             @RequestParam(name = "teamId", required = false) Long teamId,
             @RequestParam(name = "season", required = false) Integer season,
             @RequestParam(name = "from", required = false) String from,
+            @RequestParam(name = "postseasonSeason", required = false) String postseasonSeason,
             @RequestParam(name = "gamePk", required = false) Long gamePk,
             @RequestParam(name = "targetDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate targetDate,
@@ -157,7 +169,7 @@ public class MlbController {
         model.addAttribute("playerId", playerId);
         model.addAttribute("teamId", teamId);
         model.addAttribute("season", season);
-        model.addAttribute("from", from);
+        preparePostseasonNavigation(from, postseasonSeason, model);
         model.addAttribute("gamePk", gamePk);
         model.addAttribute("targetDate", targetDate);
 
@@ -202,6 +214,7 @@ public class MlbController {
      * @param teamId URLのチーム識別ID
      * @param season 指定年度。未指定の場合は対象日または現在年を使用
      * @param from 戻り先の判定に使用する遷移元。順位表からの場合はstandings
+     * @param postseasonSeason ポストシーズンの年度。ロスター年度とは独立して検証します。
      * @param gamePk 戻り先の試合ID
      * @param targetDate 一覧へ戻る際の検索対象日
      * @param model 画面に渡すモデル
@@ -212,6 +225,7 @@ public class MlbController {
             @PathVariable("teamId") long teamId,
             @RequestParam(name = "season", required = false) String season,
             @RequestParam(name = "from", required = false) String from,
+            @RequestParam(name = "postseasonSeason", required = false) String postseasonSeason,
             @RequestParam(name = "gamePk", required = false) Long gamePk,
             @RequestParam(name = "targetDate", required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate targetDate,
@@ -224,7 +238,7 @@ public class MlbController {
         model.addAttribute("gamePk", gamePk);
         model.addAttribute("targetDate", targetDate);
         model.addAttribute("season", selectedSeason);
-        model.addAttribute("from", from);
+        preparePostseasonNavigation(from, postseasonSeason, model);
         model.addAttribute("currentYear", currentYear);
 
         try {
@@ -297,7 +311,7 @@ public class MlbController {
     @GetMapping("/mlb/postseason")
     public String postseason(Model model) {
         // 固定年度を取得の成否にかかわらず画面へ渡します。
-        int season = 2025;
+        int season = POSTSEASON_SEASON;
         model.addAttribute("season", season);
         try {
             // 表示順に整えたシリーズ一覧を取得し、空結果も正常として扱います。
@@ -307,6 +321,27 @@ public class MlbController {
             model.addAttribute("errorMessage", "MLBポストシーズン情報の取得に失敗しました。");
         }
         return "mlb-postseason";
+    }
+
+    private void preparePostseasonNavigation(String from, String postseasonSeason, Model model) {
+        // 非数値や整数の範囲外も通常画面へ戻れるよう、年度を文字列で受け取って検証します。
+        Integer validSeason = null;
+        try {
+            if (postseasonSeason != null) {
+                int year = Integer.parseInt(postseasonSeason);
+                if (year == POSTSEASON_SEASON) {
+                    validSeason = year;
+                }
+            }
+        } catch (NumberFormatException e) {
+            // 不正な年度は補完せず、ポストシーズンへの戻り先を無効にします。
+            validSeason = null;
+        }
+
+        // 順位表など既存の遷移元を保持し、有効な年度だけを独立した属性として渡します。
+        model.addAttribute("from", from);
+        model.addAttribute("postseasonSeason", validSeason);
+        model.addAttribute("postseasonReturn", "postseason".equals(from) && validSeason != null);
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

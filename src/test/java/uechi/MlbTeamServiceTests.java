@@ -24,7 +24,7 @@ import tools.jackson.databind.json.JsonMapper;
  * チームService分離後の欠損値・重複排除・並び順・エラー処理を確認します。
  *
  * 【作成日】2026-11-28
- * 【最終更新日】2026-11-29
+ * 【最終更新日】2026-11-30
  *
  * @author masa
  * @version 1.0
@@ -89,7 +89,7 @@ class MlbTeamServiceTests {
         when(team.getTeamRoster(119, 2025)).thenThrow(new IllegalStateException());
         var model = new ExtendedModelMap();
         var controller = new MlbController(api, standings, team, mock(MlbPlayerService.class), mock(MlbPostseasonService.class));
-        assertEquals("mlb-team", controller.team(119, "2025", "standings", 824474L,
+        assertEquals("mlb-team", controller.team(119, "2025", "standings", null, 824474L,
                 LocalDate.of(2026, 8, 21), model));
         assertSame(profile, model.get("teamProfile"));
         assertTrue(model.containsAttribute("rosterErrorMessage"));

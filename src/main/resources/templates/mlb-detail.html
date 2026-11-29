@@ -81,7 +81,7 @@
                 <div class="team-score">
                     <span>
                         <a th:if="${gameDetail.awayTeamId != null}"
-                           th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.awayTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                           th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.awayTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                            th:text="${gameDetail.awayTeam}"></a>
                         <span th:if="${gameDetail.awayTeamId == null}" th:text="${gameDetail.awayTeam}"></span>
                     </span>
@@ -91,7 +91,7 @@
                 <div class="team-score">
                     <span>
                         <a th:if="${gameDetail.homeTeamId != null}"
-                           th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.homeTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                           th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.homeTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                            th:text="${gameDetail.homeTeam}"></a>
                         <span th:if="${gameDetail.homeTeamId == null}" th:text="${gameDetail.homeTeam}"></span>
                     </span>
@@ -116,7 +116,7 @@
                     <tr>
                         <th scope="row" class="team-name">
                             <a th:if="${gameDetail.awayTeamId != null}"
-                               th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.awayTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                               th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.awayTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                th:text="${gameDetail.awayTeam}"></a>
                             <span th:if="${gameDetail.awayTeamId == null}" th:text="${gameDetail.awayTeam}"></span>
                         </th>
@@ -129,7 +129,7 @@
                     <tr>
                         <th scope="row" class="team-name">
                             <a th:if="${gameDetail.homeTeamId != null}"
-                               th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.homeTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                               th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.homeTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                th:text="${gameDetail.homeTeam}"></a>
                             <span th:if="${gameDetail.homeTeamId == null}" th:text="${gameDetail.homeTeam}"></span>
                         </th>
@@ -149,7 +149,7 @@
             <section>
                 <h3>
                     <a th:if="${gameDetail.awayTeamId != null}"
-                       th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.awayTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                       th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.awayTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                        th:text="${gameDetail.awayTeam}"></a>
                     <span th:if="${gameDetail.awayTeamId == null}" th:text="${gameDetail.awayTeam}"></span>
                 </h3>
@@ -171,7 +171,7 @@
                         <tr th:each="batter : ${gameDetail.awayPlayers.startingBatters}">
                             <td th:text="${batter.battingSlot + '番'}"></td>
                             <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                                <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                    th:text="${batter.playerName}"></a>
                             </th>
                             <td th:text="${batter.atBats != null ? batter.atBats : '-'}"></td>
@@ -201,7 +201,7 @@
                             <tr th:each="batter : ${gameDetail.awayPlayers.substituteBatters}">
                                 <td th:text="${batter.battingSlot + '番枠'}"></td>
                                 <th scope="row" class="team-name">
-                                    <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                                    <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                        th:text="${batter.playerName}"></a>
                                 </th>
                                 <td th:text="${batter.atBats != null ? batter.atBats : '-'}"></td>
@@ -231,7 +231,7 @@
                     <tbody>
                         <tr>
                             <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                    th:text="${pitcher.playerName}"></a>
                             </th>
                             <td th:text="${pitcher.inningsPitched}"></td>
@@ -260,7 +260,7 @@
                     <tbody>
                         <tr th:each="pitcher : ${gameDetail.awayPlayers.reliefPitchers}">
                             <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                    th:text="${pitcher.playerName}"></a>
                             </th>
                             <td th:text="${pitcher.inningsPitched}"></td>
@@ -289,7 +289,7 @@
                     <tbody>
                         <tr>
                             <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                    th:text="${pitcher.playerName}"></a>
                             </th>
                             <td th:text="${pitcher.inningsPitched}"></td>
@@ -306,7 +306,7 @@
             <section>
                 <h3>
                     <a th:if="${gameDetail.homeTeamId != null}"
-                       th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.homeTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                       th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.homeTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                        th:text="${gameDetail.homeTeam}"></a>
                     <span th:if="${gameDetail.homeTeamId == null}" th:text="${gameDetail.homeTeam}"></span>
                 </h3>
@@ -328,7 +328,7 @@
                         <tr th:each="batter : ${gameDetail.homePlayers.startingBatters}">
                             <td th:text="${batter.battingSlot + '番'}"></td>
                             <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                                <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                    th:text="${batter.playerName}"></a>
                             </th>
                             <td th:text="${batter.atBats != null ? batter.atBats : '-'}"></td>
@@ -358,7 +358,7 @@
                             <tr th:each="batter : ${gameDetail.homePlayers.substituteBatters}">
                                 <td th:text="${batter.battingSlot + '番枠'}"></td>
                                 <th scope="row" class="team-name">
-                                    <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                                    <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                        th:text="${batter.playerName}"></a>
                                 </th>
                                 <td th:text="${batter.atBats != null ? batter.atBats : '-'}"></td>
@@ -388,7 +388,7 @@
                     <tbody>
                         <tr>
                             <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                    th:text="${pitcher.playerName}"></a>
                             </th>
                             <td th:text="${pitcher.inningsPitched}"></td>
@@ -417,7 +417,7 @@
                     <tbody>
                         <tr th:each="pitcher : ${gameDetail.homePlayers.reliefPitchers}">
                             <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                    th:text="${pitcher.playerName}"></a>
                             </th>
                             <td th:text="${pitcher.inningsPitched}"></td>
@@ -446,7 +446,7 @@
                     <tbody>
                         <tr>
                             <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate})}"
+                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                    th:text="${pitcher.playerName}"></a>
                             </th>
                             <td th:text="${pitcher.inningsPitched}"></td>
@@ -463,8 +463,9 @@
         </section>
         <p th:if="${errorMessage != null}">gamePk：<span th:text="${gamePk}"></span></p>
         <p th:if="${errorMessage != null}" th:text="${errorMessage}"></p>
-        <a th:if="${targetDate != null}" th:href="@{/mlb(targetDate=${targetDate})}">← 試合一覧へ戻る</a>
-        <a th:if="${targetDate == null}" th:href="@{/mlb}">← 試合一覧へ戻る</a>
+        <a th:if="${postseasonReturn}" th:href="@{/mlb/postseason}">← ポストシーズン一覧へ戻る</a>
+        <a th:if="${!postseasonReturn and targetDate != null}" th:href="@{/mlb(targetDate=${targetDate})}">← 試合一覧へ戻る</a>
+        <a th:if="${!postseasonReturn and targetDate == null}" th:href="@{/mlb}">← 試合一覧へ戻る</a>
     </main>
 </body>
 

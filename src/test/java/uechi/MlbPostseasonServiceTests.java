@@ -7,16 +7,21 @@ import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentMatchers;
 import org.springframework.ui.ExtendedModelMap;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
@@ -28,7 +33,7 @@ import tools.jackson.databind.node.ObjectNode;
  * 正常試合の勝敗集計と、不完全・矛盾するデータから勝者を確定しないことも確認します。
  *
  * 【作成日】2026-11-29
- * 【最終更新日】2026-11-30
+ * 【最終更新日】2026-12-01
  *
  * @author masa
  * @version 1.0
@@ -382,12 +387,10 @@ class MlbPostseasonServiceTests {
     }
 
     @Test
-    void unknownRoundAndHistoricalSeasonCannotUse2025Rules() throws Exception {
-        // 未知のラウンドと過去年度へ2025年の形式を無条件に適用しないことを確認します。
+    void unknownRoundCannotDeclareWinner() throws Exception {
+        // 対応年度でも未知のラウンドへ既知の形式を無条件に適用しないことを確認します。
         String games = winningGame(1, 1, 3, true, false) + "," + winningGame(2, 2, 3, false, false);
         assertUnconfirmed(summarize("X", games));
-        respond(200, "{\"series\":[" + entry("test", "F", "NL Test", games) + "]}");
-        assertUnconfirmed(service.getPostseasonSeries(2024).getFirst());
     }
 
     @Test
@@ -445,5 +448,236 @@ class MlbPostseasonServiceTests {
         ((ObjectNode) first.path("teams").path("home").path("team")).remove("name");
         ((ObjectNode) second.path("teams").path("away").path("team")).remove("name");
         assertUnconfirmed(summarize("F", first + "," + second));
+    }
+
+    private JsonNode fixture(int season) throws Exception {
+        // 2026年12月1日に公式APIから取得した未加工JSONを読み込みます。
+        try (var input = getClass().getResourceAsStream("/postseason/" + season + ".json")) {
+            assertNotNull(input);
+            return new JsonMapper().readTree(new String(input.readAllBytes(), StandardCharsets.UTF_8));
+        }
+    }
+
+    private ObjectNode fixtureSeries(int season, String id) throws Exception {
+        // 指定した実APIのシリーズを取り出し、各テストで独立して変更できるようにします。
+        for (JsonNode item : fixture(season).path("series")) {
+            if (id.equals(item.path("series").path("id").asString())) {
+                return (ObjectNode) item;
+            }
+        }
+        throw new AssertionError("シリーズがありません: " + id);
+    }
+
+    private MlbPostseasonSeries replaySeries(int season, JsonNode entry) throws Exception {
+        // 固定レスポンスをHTTPモック経由で解析し、実際の公開メソッドの結果を返します。
+        respond(200, "{\"series\":[" + entry + "]}");
+        return service.getPostseasonSeries(season).getFirst();
+    }
+
+    private ObjectNode findGame(JsonNode entry, long pk, String state) {
+        // 試合IDと状態に対応するレコードを探し、延期前と振替後を区別します。
+        for (JsonNode game : entry.path("games")) {
+            if (game.path("gamePk").asLong() == pk
+                    && state.equals(game.path("status").path("detailedState").asString())) {
+                return (ObjectNode) game;
+            }
+        }
+        throw new AssertionError("試合がありません: " + pk + " " + state);
+    }
+
+    private void assertYearResults(int season, List<MlbPostseasonSeries> series) {
+        // 調査済みの55シリーズについて、APIの集計値に依存せずID別の勝数を照合します。
+        Map<Integer, String> expected = Map.of(
+                2022, "W_1:117:4:143:2 F_2:136:2:141:0 F_1:114:2:139:0 F_4:121:1:135:2 F_3:138:0:143:2 "
+                        + "D_2:114:2:147:3 D_1:117:3:136:0 D_4:143:3:144:1 D_3:119:1:135:3 L_2:135:1:143:4 L_1:117:4:147:0",
+                2023, "W_1:109:1:140:4 F_2:139:0:140:2 F_1:141:0:142:2 F_4:143:2:146:0 F_3:109:2:158:0 "
+                        + "D_2:117:3:142:1 D_1:110:0:140:3 D_4:109:3:119:0 D_3:143:3:144:1 L_1:117:3:140:4 L_2:109:4:143:3",
+                2024, "W_1:119:4:147:1 F_2:110:0:118:2 F_1:116:2:117:0 F_4:135:2:144:0 F_3:121:2:158:1 "
+                        + "D_2:114:3:116:2 D_1:118:1:147:3 D_4:121:3:143:1 D_3:119:3:135:2 L_2:119:4:121:2 L_1:114:1:147:4",
+                2025, "W_1:119:4:141:3 F_2:111:1:147:2 F_1:114:1:116:2 F_4:112:2:135:1 F_3:113:0:119:2 "
+                        + "D_2:116:2:136:3 D_1:141:3:147:1 D_4:119:3:143:1 D_3:112:2:158:3 L_1:136:3:141:4 L_2:119:4:158:0",
+                2026, "W_1:139:1:158:4 F_2:111:0:147:2 F_1:117:0:145:2 F_4:112:0:135:2 F_3:143:1:144:2 "
+                        + "D_2:114:3:145:2 D_1:139:3:147:0 D_4:119:3:144:1 D_3:135:1:158:3 L_2:119:0:158:4 L_1:114:2:139:4");
+        assertEquals(11, series.size());
+        assertEquals(Map.of(2022, 40, 2023, 41, 2024, 43, 2025, 47, 2026, 40).get(season).intValue(),
+                series.stream().mapToInt(s -> s.getGames().size()).sum());
+        for (String item : expected.get(season).split(" ")) {
+            String[] values = item.split(":");
+            var actual = series.stream().filter(s -> values[0].equals(s.getApiSeriesId())).findFirst().orElseThrow();
+            long firstId = Long.parseLong(values[1]);
+            long secondId = Long.parseLong(values[3]);
+            int firstWins = Integer.parseInt(values[2]);
+            int secondWins = Integer.parseInt(values[4]);
+            assertEquals(firstId, actual.getTeam1Id(), item);
+            assertEquals(secondId, actual.getTeam2Id(), item);
+            assertEquals(firstWins, actual.getTeam1Wins(), item);
+            assertEquals(secondWins, actual.getTeam2Wins(), item);
+            assertEquals(firstWins > secondWins ? firstId : secondId, actual.getWinnerTeamId(), item);
+            assertEquals(firstWins > secondWins ? actual.getTeam1Name() : actual.getTeam2Name(),
+                    actual.getWinnerTeamName(), item);
+            assertTrue(actual.isWinnerConfirmed(), item);
+            assertFalse(actual.isResultsUncertain(), item);
+            assertEquals(actual.getGames().size(), actual.getGames().stream().map(MlbPostseasonGame::getGamePk).distinct().count());
+            assertTrue(actual.getGames().stream().allMatch(MlbPostseasonGame::isCompleted));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2022, 2023, 2024, 2025, 2026})
+    void recordedApiResultsConfirmAll55Series(int season) throws Exception {
+        // 保存した実APIを通常のHTTP解析経路へ渡し、5年間の勝数と勝者を回帰確認します。
+        respond(200, fixture(season).toString());
+        assertYearResults(season, service.getPostseasonSeries(season));
+    }
+
+    @ParameterizedTest
+    @EnabledIfSystemProperty(named = "mlb.live", matches = "true")
+    @ValueSource(ints = {2022, 2023, 2024, 2025, 2026})
+    void liveApiResultsConfirmAll55Series(int season) {
+        // 明示的に有効化した場合だけ実通信し、現在のAPIを保存済みの期待勝数と照合します。
+        var live = new MlbPostseasonService(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(20)).build(),
+                new JsonMapper());
+        assertYearResults(season, live.getPostseasonSeries(season));
+    }
+
+    @ParameterizedTest
+    @CsvSource({"W_1,715722,3,7,117,4,2", "D_2,715752,2,5,147,2,3", "D_2,715749,5,5,147,2,3"})
+    void normalizes2022Postponements(String id, long pk, int number, int count,
+            long winner, int firstWins, int secondWins) throws Exception {
+        // 2022年の3組で振替日時の相互一致と、延期前を二重表示しないことを確認します。
+        var entry = fixtureSeries(2022, id);
+        var old = findGame(entry, pk, "Postponed");
+        var replacement = findGame(entry, pk, "Final");
+        assertEquals(old.path("rescheduleDate"), replacement.path("gameDate"));
+        assertEquals(old.path("gameDate"), replacement.path("rescheduledFrom"));
+        var actual = replaySeries(2022, entry);
+        assertEquals(count - ("W_1".equals(id) ? 1 : 0), actual.getGames().size());
+        assertEquals(1, actual.getGames().stream().filter(g -> g.getGamePk() == pk).count());
+        assertEquals(number, actual.getGames().stream().filter(g -> g.getGamePk() == pk).findFirst().orElseThrow().getSeriesGameNumber());
+        assertEquals(firstWins, actual.getTeam1Wins());
+        assertEquals(secondWins, actual.getTeam2Wins());
+        assertEquals(winner, actual.getWinnerTeamId());
+        assertFalse(actual.isResultsUncertain());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void normalizesRenumbered2026GameRegardlessOfOrder(boolean reverse) throws Exception {
+        // 第4戦から第5戦への変更を補正せず採用し、別IDの第4戦と正しい6試合を保持します。
+        var entry = fixtureSeries(2026, "L_1");
+        assertEquals(4, findGame(entry, 849817, "Postponed").path("seriesGameNumber").asInt());
+        var replacement = findGame(entry, 849817, "Final");
+        assertEquals(5, replacement.path("seriesGameNumber").asInt());
+        if (reverse) {
+            ArrayNode reversed = new JsonMapper().createArrayNode();
+            for (int i = entry.path("games").size() - 1; i >= 0; i--) {
+                reversed.add(entry.path("games").get(i));
+            }
+            entry.set("games", reversed);
+        }
+        var actual = replaySeries(2026, entry);
+        assertEquals(List.of(1, 2, 3, 4, 5, 6), actual.getGames().stream().map(MlbPostseasonGame::getSeriesGameNumber).toList());
+        assertEquals(849816, actual.getGames().get(3).getGamePk());
+        assertEquals(849817, actual.getGames().get(4).getGamePk());
+        assertEquals("2026-10-19 06:08:00", actual.getGames().get(4).getGameDateJst());
+        assertEquals(2, actual.getTeam1Wins());
+        assertEquals(4, actual.getTeam2Wins());
+        assertEquals(139L, actual.getWinnerTeamId());
+        assertFalse(actual.isResultsUncertain());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"forwardDate", "backwardDate", "missingDate", "invalidDate", "team",
+            "sameTeam", "season", "round", "oldStatus", "finalStatus", "score", "multipleFinal",
+            "number", "afterClinch", "missingMetadata", "length"})
+    void unprovenReschedulesNeverContributeOrConfirmWinner(String defect) throws Exception {
+        // 振替の根拠やシリーズ全体が不正な場合は、候補を勝数に加えず勝者を未確定にします。
+        var entry = fixtureSeries(2026, "L_1");
+        var old = findGame(entry, 849817, "Postponed");
+        var replacement = findGame(entry, 849817, "Final");
+        switch (defect) {
+            case "forwardDate" -> old.put("rescheduleDate", "2026-10-19T21:08:00Z");
+            case "backwardDate" -> replacement.put("rescheduledFrom", "2026-10-16T00:00:00Z");
+            case "missingDate" -> old.remove("rescheduleDate");
+            case "invalidDate" -> old.put("rescheduleDate", "invalid");
+            case "team" -> ((ObjectNode) old.path("teams").path("away").path("team")).put("id", 140);
+            case "sameTeam" -> ((ObjectNode) old.path("teams").path("away").path("team")).put("id", 114);
+            case "season" -> old.put("season", "2025");
+            case "round" -> old.put("gameType", "W");
+            case "oldStatus" -> ((ObjectNode) old.path("status")).put("detailedState", "Cancelled");
+            case "finalStatus" -> ((ObjectNode) replacement.path("status")).put("statusCode", "I");
+            case "score" -> ((ObjectNode) replacement.path("teams").path("away")).put("score", 0);
+            case "multipleFinal" -> {
+                var conflict = replacement.deepCopy();
+                conflict.put("description", "conflicting final");
+                ((ArrayNode) entry.path("games")).add(conflict);
+            }
+            case "number" -> replacement.put("seriesGameNumber", 4);
+            case "afterClinch" -> {
+                var extra = findGame(entry, 849815, "Final").deepCopy();
+                extra.put("gamePk", 999999);
+                extra.put("seriesGameNumber", 7);
+                ((ArrayNode) entry.path("games")).add(extra);
+            }
+            case "missingMetadata" -> old.remove("season");
+            case "length" -> old.put("gamesInSeries", 5);
+            default -> throw new AssertionError(defect);
+        }
+        var actual = replaySeries(2026, entry);
+        assertUnconfirmed(actual);
+        assertEquals(2, actual.getTeam1Wins());
+        assertEquals("afterClinch".equals(defect) ? 4 : 3, actual.getTeam2Wins());
+    }
+
+    @Test
+    void exactDuplicatesAroundRescheduleStillCountOnce() throws Exception {
+        // 延期前と振替後に完全一致の重複があっても、一意な振替先を1試合だけ採用します。
+        var entry = fixtureSeries(2026, "L_1");
+        var old = findGame(entry, 849817, "Postponed").deepCopy();
+        var replacement = findGame(entry, 849817, "Final").deepCopy();
+        ((ArrayNode) entry.path("games")).add(old).add(replacement);
+        var actual = replaySeries(2026, entry);
+        assertEquals(6, actual.getGames().size());
+        assertEquals(4, actual.getTeam2Wins());
+        assertEquals(139L, actual.getWinnerTeamId());
+    }
+
+    @Test
+    void rescheduledGameSharedAcrossSeriesIsExcluded() throws Exception {
+        // 正当な振替関係があっても別シリーズに同じIDがある場合は両方の集計から除外します。
+        var first = fixtureSeries(2026, "L_1");
+        var second = first.deepCopy();
+        ((ObjectNode) second.path("series")).put("id", "L_other");
+        respond(200, "{\"series\":[" + first + "," + second + "]}");
+        for (var actual : service.getPostseasonSeries(2026)) {
+            assertUnconfirmed(actual);
+            assertEquals(0, actual.getTeam1Wins());
+            assertEquals(0, actual.getTeam2Wins());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2021, 2027, 0, -1, 1876, Integer.MIN_VALUE, Integer.MAX_VALUE})
+    void unsupportedSeasonsNeverSendHttp(int season) {
+        // 未対応年度を通信前に拒否し、HTTPクライアントへ一度もアクセスしないことを確認します。
+        assertThrows(IllegalStateException.class, () -> service.getPostseasonSeries(season));
+        verifyNoInteractions(client);
+    }
+
+    @Test
+    void seasonRulesExposeOnlyRegisteredFormats() {
+        // 次工程でも使える年度一覧とラウンド別の必要勝数が同じ定義に基づくことを確認します。
+        assertEquals(List.of(2026, 2025, 2024, 2023, 2022), MlbPostseasonRules.supportedSeasons());
+        assertThrows(UnsupportedOperationException.class, () -> MlbPostseasonRules.supportedSeasons().clear());
+        for (int season : MlbPostseasonRules.supportedSeasons()) {
+            assertTrue(MlbPostseasonRules.supports(season));
+            assertEquals(2, MlbPostseasonRules.requiredWins(season, "F"));
+            assertEquals(3, MlbPostseasonRules.requiredWins(season, "D"));
+            assertEquals(4, MlbPostseasonRules.requiredWins(season, "L"));
+            assertEquals(4, MlbPostseasonRules.requiredWins(season, "W"));
+            assertEquals(0, MlbPostseasonRules.requiredWins(season, "X"));
+        }
+        assertFalse(MlbPostseasonRules.supports(2027));
+        assertEquals(0, MlbPostseasonRules.requiredWins(2027, "W"));
     }
 }

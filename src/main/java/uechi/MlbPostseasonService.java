@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -34,10 +33,10 @@ import tools.jackson.databind.json.JsonMapper;
  * 【概要】
  * MLBポストシーズンのシリーズと試合を取得するクラスです。
  * リーグ・ラウンド別の表示順と日本時間の日時を整えます。
- * 2025年の形式に従って確認済み勝数を集計し、欠損・矛盾がない場合だけ勝者を確定します。
+ * 年度別の大会形式と延期・振替関係を検証し、欠損・矛盾がない場合だけ勝者を確定します。
  *
  * 【作成日】2026-11-29
- * 【最終更新日】2026-11-30
+ * 【最終更新日】2026-12-01
  *
  * @author masa
  * @version 1.0
@@ -70,8 +69,8 @@ public class MlbPostseasonService {
      */
     public List<MlbPostseasonSeries> getPostseasonSeries(int season) {
         // 不正な年度の場合はAPI通信を行わずに通知します。
-        if (season < 1876 || season > LocalDate.now(JST).getYear()) {
-            throw new IllegalStateException("年度が不正です。");
+        if (!MlbPostseasonRules.supports(season)) {
+            throw new IllegalStateException("未対応のポストシーズン年度です。");
         }
         try {
             // 共有クライアントでシリーズAPIへGETし、UTF-8で取得します。
@@ -115,8 +114,9 @@ public class MlbPostseasonService {
                 // 試合IDを検証し、同じシリーズに含まれる試合を解析します。
                 List<MlbPostseasonGame> games = new ArrayList<>();
                 Map<Long, String> teams = new TreeMap<>();
-                Map<Long, JsonNode> uniqueGames = new LinkedHashMap<>();
+                Map<Long, List<JsonNode>> groupedGames = new LinkedHashMap<>();
                 Set<Long> ambiguousGames = new HashSet<>();
+                Set<Long> rescheduledGames = new HashSet<>();
                 Set<String> leagues = new HashSet<>();
                 Set<String> descriptions = new java.util.TreeSet<>();
                 for (JsonNode game : entry.path("games")) {
@@ -125,16 +125,29 @@ public class MlbPostseasonService {
                         throw new IOException("MLB APIの試合IDが不正です。");
                     }
 
-                    // 完全一致の重複は1件にまとめ、内容の違う重複と別シリーズの重複は集計から除外します。
-                    JsonNode previous = uniqueGames.putIfAbsent(pk, game);
-                    if ((previous != null && !previous.equals(game)) || gameOwners.get(pk).size() > 1) {
-                        ambiguousGames.add(pk);
+                    // 完全一致の重複を除き、同じ試合IDの候補を入力順に保持します。
+                    List<JsonNode> candidates = groupedGames.computeIfAbsent(pk, key -> new ArrayList<>());
+                    if (!candidates.contains(game)) {
+                        candidates.add(game);
                     }
                 }
                 boolean metadataUncertain = false;
-                for (Map.Entry<Long, JsonNode> item : uniqueGames.entrySet()) {
+                for (Map.Entry<Long, List<JsonNode>> item : groupedGames.entrySet()) {
                     long pk = item.getKey();
-                    JsonNode game = item.getValue();
+                    List<JsonNode> candidates = item.getValue();
+                    JsonNode game = candidates.getFirst();
+                    // 別シリーズの重複を優先して除外し、証明できた延期・振替だけを候補として採用します。
+                    if (gameOwners.get(pk).size() > 1) {
+                        ambiguousGames.add(pk);
+                    } else if (candidates.size() > 1) {
+                        JsonNode replacement = rescheduledGame(candidates, season, type);
+                        if (replacement == null) {
+                            ambiguousGames.add(pk);
+                        } else {
+                            game = replacement;
+                            rescheduledGames.add(pk);
+                        }
+                    }
                     // 試合側にも年度やラウンドがある場合は、シリーズ情報との食い違いを記録します。
                     if ((game.has("gameType") && !type.equals(game.path("gameType").asString()))
                             || (game.has("season") && !String.valueOf(season).equals(game.path("season").asString()))) {
@@ -159,12 +172,20 @@ public class MlbPostseasonService {
                 Long team2 = ids.size() < 2 ? null : ids.get(1);
                 String league = "W".equals(type) ? "WS"
                         : leagues.size() == 1 ? leagues.iterator().next() : "UNKNOWN";
-                // 表示順を維持したまま、試合ごとの根拠と2025年の形式から勝敗を集計します。
-                result.add(summarize(season, id, type, league,
-                        descriptions.isEmpty() ? "-" : String.join(" / ", descriptions),
-                        team1, team1 == null ? "-" : teams.get(team1),
-                        team2, team2 == null ? "-" : teams.get(team2), games, ambiguousGames,
-                        metadataUncertain || teams.size() != 2));
+                // 正規化後の連番・最大試合数・決着を既存の集計処理で検証します。
+                String description = descriptions.isEmpty() ? "-" : String.join(" / ", descriptions);
+                String name1 = team1 == null ? "-" : teams.get(team1);
+                String name2 = team2 == null ? "-" : teams.get(team2);
+                boolean uncertain = metadataUncertain || teams.size() != 2;
+                MlbPostseasonSeries summary = summarize(season, id, type, league, description,
+                        team1, name1, team2, name2, games, ambiguousGames, uncertain);
+                // シリーズ全体の決着を証明できない場合は、振替候補も勝数から除外します。
+                if (!rescheduledGames.isEmpty() && !summary.isWinnerConfirmed()) {
+                    ambiguousGames.addAll(rescheduledGames);
+                    summary = summarize(season, id, type, league, description,
+                            team1, name1, team2, name2, games, ambiguousGames, true);
+                }
+                result.add(summary);
             }
 
             // ALのWC・DS・CS、NLのWC・DS・CS、WS、分類不明の順に並べます。
@@ -179,6 +200,67 @@ public class MlbPostseasonService {
         } catch (IOException | JacksonException | DateTimeException e) {
             // 通信、JSON解析、日時変換の失敗を既存と同じ例外形式で通知します。
             throw new IllegalStateException("MLBポストシーズン情報の取得に失敗しました。", e);
+        }
+    }
+
+    private JsonNode rescheduledGame(List<JsonNode> candidates, int season, String type) {
+        // 完全一致を除いた候補が延期前と終了後の2件だけの場合に関係を検証します。
+        if (candidates.size() != 2) {
+            return null;
+        }
+        JsonNode first = candidates.get(0);
+        JsonNode second = candidates.get(1);
+        JsonNode completed = isCompleted(first.path("status")) ? first : second;
+        JsonNode postponed = completed == first ? second : first;
+        JsonNode status = postponed.path("status");
+        if (!isCompleted(completed.path("status"))
+                || !"Final".equals(status.path("abstractGameState").asString())
+                || !"Postponed".equals(status.path("detailedState").asString())
+                || !"D".equals(status.path("codedGameState").asString())
+                || !("DI".equals(status.path("statusCode").asString())
+                    || "DR".equals(status.path("statusCode").asString()))) {
+            return null;
+        }
+
+        // 両方の年度・ラウンド・最大試合数と、正の整数で異なる2チームを確認します。
+        Long away = positiveId(completed.path("teams").path("away").path("team").path("id"));
+        Long home = positiveId(completed.path("teams").path("home").path("team").path("id"));
+        if (away == null || home == null || away.equals(home)) {
+            return null;
+        }
+        for (JsonNode game : candidates) {
+            if (!String.valueOf(season).equals(game.path("season").asString())
+                    || !type.equals(game.path("gameType").asString())
+                    || !Integer.valueOf(MlbPostseasonRules.requiredWins(season, type) * 2 - 1)
+                            .equals(MlbJsonUtils.getBattingStat(game, "gamesInSeries"))) {
+                return null;
+            }
+        }
+        Long oldAway = positiveId(postponed.path("teams").path("away").path("team").path("id"));
+        Long oldHome = positiveId(postponed.path("teams").path("home").path("team").path("id"));
+        if (oldAway == null || oldHome == null || oldAway.equals(oldHome)
+                || !Set.of(away, home).containsAll(List.of(oldAway, oldHome))) {
+            return null;
+        }
+
+        // 相互の振替日時と終了後の勝者・得点を確認し、試合番号はAPIの値をそのまま使用します。
+        if (!sameInstant(postponed.path("rescheduleDate"), completed.path("gameDate"))
+                || !sameInstant(completed.path("rescheduledFrom"), postponed.path("gameDate"))
+                || confirmedGameWinner(parseGame(completed, completed.path("gamePk").asLong()), away, home) == null) {
+            return null;
+        }
+        return completed;
+    }
+
+    private boolean sameInstant(JsonNode first, JsonNode second) {
+        // 日時の欠損や不正値を振替の根拠にせず、UTCの同じ時点かを確認します。
+        if (!first.isString() || !second.isString()) {
+            return false;
+        }
+        try {
+            return Instant.parse(first.asString()).equals(Instant.parse(second.asString()));
+        } catch (DateTimeException e) {
+            return false;
         }
     }
 
@@ -208,7 +290,7 @@ public class MlbPostseasonService {
     }
 
     private boolean isCompleted(JsonNode status) {
-        // 2025年の実APIで確認した終了状態が各項目で一致する試合だけを終了済みとします。
+        // 対応年度の実APIで確認した終了状態が各項目で一致する試合だけを終了済みとします。
         return "Final".equals(status.path("abstractGameState").asString())
                 && "Final".equals(status.path("detailedState").asString())
                 && "F".equals(status.path("codedGameState").asString())
@@ -218,13 +300,8 @@ public class MlbPostseasonService {
     private MlbPostseasonSeries summarize(int season, String id, String type, String league, String description,
             Long team1, String name1, Long team2, String name2, List<MlbPostseasonGame> games,
             Set<Long> ambiguousGames, boolean metadataUncertain) {
-        // 2025年だけにラウンド別の必要勝数を適用し、未対応の年度やラウンドは未確定とします。
-        int requiredWins = season != 2025 ? 0 : switch (type) {
-            case "F" -> 2;
-            case "D" -> 3;
-            case "L", "W" -> 4;
-            default -> 0;
-        };
+        // 年度別の定義から必要勝数を取得し、未対応のラウンドは未確定とします。
+        int requiredWins = MlbPostseasonRules.requiredWins(season, type);
         int maximumGames = requiredWins * 2 - 1;
         boolean uncertain = metadataUncertain || requiredWins == 0 || games.isEmpty()
                 || games.size() > maximumGames || "-".equals(name1) || "-".equals(name2);

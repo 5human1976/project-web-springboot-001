@@ -79,6 +79,23 @@ class MlbNavigationTests {
         assertOnlyReturn(html(detail), "← ポストシーズン一覧へ戻る", "/mlb/postseason");
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void postseasonDisplaysConfirmedCountsAndOnlyConfirmedWinner(boolean uncertain) throws Exception {
+        // 集計結果を描画し、不明がある場合は確認済み勝数と未確定を明示することを確認します。
+        var result = new MlbPostseasonSeries(2025, "W_1", "W", "WS", "World Series",
+                119L, "Los Angeles Dodgers", 141L, "Toronto Blue Jays", List.of(),
+                4, 3, uncertain ? null : 119L, uncertain ? null : "Los Angeles Dodgers", uncertain);
+        when(postseason.getPostseasonSeries(2025)).thenReturn(List.of(result));
+        String rendered = html(page("/mlb/postseason"));
+        assertTrue(rendered.contains("Los Angeles Dodgers</span>"));
+        assertTrue(rendered.contains("4勝</span>"));
+        assertTrue(rendered.contains("Toronto Blue Jays</span>"));
+        assertTrue(rendered.contains("3勝</span>"));
+        assertTrue(rendered.contains("シリーズ勝者：<span>" + (uncertain ? "未確定" : "Los Angeles Dodgers") + "</span>"));
+        assertEquals(uncertain, rendered.contains("確認済みの勝数です。"));
+    }
+
     @Test
     void allHomeAndAwayLinksCarryNavigation() throws Exception {
         // Home・Awayのチーム6リンクと野手・投手10リンクの引き継ぎを確認します。

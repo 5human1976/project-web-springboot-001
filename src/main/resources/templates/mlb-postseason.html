@@ -28,7 +28,12 @@
                 <span th:case="*">分類不明</span>
             </h2>
             <h3 th:text="${matchup.seriesDescription}"></h3>
-            <p><span th:text="${matchup.team1Name}"></span> VS <span th:text="${matchup.team2Name}"></span></p>
+            <p class="series-record"><span th:text="${matchup.team1Name}"></span>
+                <span th:text="${matchup.team1Wins + '勝'}"></span> VS
+                <span th:text="${matchup.team2Name}"></span>
+                <span th:text="${matchup.team2Wins + '勝'}"></span></p>
+            <p th:if="${matchup.resultsUncertain}">確認済みの勝数です。未終了・情報不足・矛盾があるため、シリーズ勝者は未確定です。</p>
+            <p class="series-winner">シリーズ勝者：<span th:text="${matchup.winnerConfirmed ? matchup.winnerTeamName : '未確定'}"></span></p>
             <p th:if="${#lists.isEmpty(matchup.games)}">このシリーズの試合情報がありません。</p>
             <div class="table-scroll" th:unless="${#lists.isEmpty(matchup.games)}">
                 <table>

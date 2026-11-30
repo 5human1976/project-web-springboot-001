@@ -11,9 +11,13 @@ import java.time.Duration;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentMatchers;
 import org.springframework.ui.ExtendedModelMap;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /**
  * 【ソースファイル名】
@@ -21,9 +25,10 @@ import tools.jackson.databind.json.JsonMapper;
  *
  * 【概要】
  * 固定JSONを使い、ポストシーズンの解析・表示順・通信エラーを確認するクラスです。
+ * 正常試合の勝敗集計と、不完全・矛盾するデータから勝者を確定しないことも確認します。
  *
  * 【作成日】2026-11-29
- * 【最終更新日】2026-11-29
+ * 【最終更新日】2026-11-30
  *
  * @author masa
  * @version 1.0
@@ -191,5 +196,254 @@ class MlbPostseasonServiceTests {
         assertEquals("mlb-postseason", controller.postseason(failed));
         assertEquals(2025, failed.get("season"));
         assertTrue(failed.containsAttribute("errorMessage"));
+    }
+
+    private ObjectNode winningGame(long pk, int number, int maximum, boolean firstAway, boolean firstWins) {
+        // チーム113と119のHome・Awayを入れ替え、booleanの勝者フラグと0点を含む試合を作成します。
+        long awayId = firstAway ? 113 : 119;
+        long homeId = firstAway ? 119 : 113;
+        boolean awayWins = firstAway == firstWins;
+        return (ObjectNode) new JsonMapper().readTree("""
+                {"gamePk":%d,"seriesGameNumber":%d,"gamesInSeries":%d,
+                 "gameDate":"2025-10-01T01:08:00Z","seriesDescription":"NL Test Series",
+                 "status":{"abstractGameState":"Final","codedGameState":"F",
+                           "detailedState":"Final","statusCode":"F"},
+                 "teams":{"away":{"team":{"id":%d,"name":"%s"},"score":%d,"isWinner":%s},
+                          "home":{"team":{"id":%d,"name":"%s"},"score":%d,"isWinner":%s}}}
+                """.formatted(pk, number, maximum, awayId, awayId == 113 ? "Reds" : "Dodgers",
+                        awayWins ? 1 : 0, awayWins, homeId, homeId == 113 ? "Reds" : "Dodgers",
+                        awayWins ? 0 : 1, !awayWins));
+    }
+
+    private MlbPostseasonSeries summarize(String type, String games) throws Exception {
+        // 固定JSONを既存のAPI解析経路へ渡し、シリーズの集計結果を返します。
+        respond(200, "{\"series\":[" + entry("test", type, "NL Test Series", games) + "]}");
+        return service.getPostseasonSeries(2025).getFirst();
+    }
+
+    private MlbPostseasonSeries withUnknownGame(ObjectNode unknown) throws Exception {
+        // 不明な1試合に正常な2勝を加え、必要勝数へ到達しても確定してはいけない状況を作成します。
+        return summarize("F", unknown + "," + winningGame(2, 2, 3, false, false)
+                + "," + winningGame(3, 3, 3, true, false));
+    }
+
+    private void assertUnconfirmed(MlbPostseasonSeries series) {
+        // 不明・矛盾がある場合はIDと名前のどちらにも勝者が設定されないことを確認します。
+        assertTrue(series.isResultsUncertain());
+        assertFalse(series.isWinnerConfirmed());
+        assertNull(series.getWinnerTeamId());
+        assertNull(series.getWinnerTeamName());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"F,2,0", "F,2,1", "D,3,1", "L,4,0", "W,4,3"})
+    void countsRoundWinsByTeamIdAndMatchesWinnerName(String type, int wins, int losses) throws Exception {
+        // 各ラウンドの正常な決着を、Home・Awayを交互に入れ替えた試合で確認します。
+        var jsonGames = new java.util.ArrayList<String>();
+        for (int index = 0; index < wins + losses; index++) {
+            jsonGames.add(winningGame(index + 1, index + 1, wins * 2 - 1,
+                    index % 2 == 0, index < losses).toString());
+        }
+        var series = summarize(type, String.join(",", jsonGames));
+        assertEquals(losses, series.getTeam1Wins());
+        assertEquals(wins, series.getTeam2Wins());
+        assertEquals(119L, series.getWinnerTeamId());
+        assertEquals("Dodgers", series.getWinnerTeamName());
+        assertTrue(series.isWinnerConfirmed());
+        assertFalse(series.isResultsUncertain());
+        assertNotEquals(series.getGames().getLast().getHomeIsWinner(),
+                series.getGames().getLast().getAwayIsWinner());
+        assertTrue(series.getGames().getLast().isCompleted());
+        assertEquals(wins * 2 - 1, series.getGames().getLast().getGamesInSeries());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"abstractGameState", "codedGameState", "detailedState", "statusCode"})
+    void unfinishedOrInconsistentStatusCannotContribute(String field) throws Exception {
+        // 終了状態の各項目が一致しない場合は、その試合を集計しないことを確認します。
+        var game = winningGame(1, 1, 3, true, false);
+        ((ObjectNode) game.path("status")).put(field, "In Progress");
+        var series = withUnknownGame(game);
+        assertEquals(2, series.getTeam2Wins());
+        assertFalse(series.getGames().getFirst().isCompleted());
+        assertUnconfirmed(series);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"missing", "null", "\"true\"", "1", "{}", "[]"})
+    void missingAndNonBooleanWinnerFlagsStayUnknown(String value) throws Exception {
+        // trueに見える文字列や数値も含め、boolean以外の勝者フラグをnullとして扱います。
+        var game = winningGame(1, 1, 3, true, false);
+        var home = (ObjectNode) game.path("teams").path("home");
+        if ("missing".equals(value)) {
+            home.remove("isWinner");
+        } else {
+            home.set("isWinner", new JsonMapper().readTree(value));
+        }
+        var series = withUnknownGame(game);
+        assertNull(series.getGames().getFirst().getHomeIsWinner());
+        assertEquals(Boolean.FALSE, series.getGames().getFirst().getAwayIsWinner());
+        assertEquals(2, series.getTeam2Wins());
+        assertUnconfirmed(series);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void equalWinnerFlagsCannotDeclareWinner(boolean both) throws Exception {
+        // 両方trueと両方falseのどちらも、判定不能な試合として扱います。
+        var game = winningGame(1, 1, 3, true, false);
+        ((ObjectNode) game.path("teams").path("away")).put("isWinner", both);
+        ((ObjectNode) game.path("teams").path("home")).put("isWinner", both);
+        assertUnconfirmed(withUnknownGame(game));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "-1", "1", "2", "\"0\"", "0.0", "2147483648"})
+    void missingInvalidTiedOrContradictoryScoresCannotDeclareWinner(String value) throws Exception {
+        // 欠損・負数・同点・フラグと逆の得点・不正型を補正せず、不明として扱います。
+        var game = winningGame(1, 1, 3, true, false);
+        ((ObjectNode) game.path("teams").path("away")).set("score", new JsonMapper().readTree(value));
+        var series = withUnknownGame(game);
+        assertEquals(2, series.getTeam2Wins());
+        assertUnconfirmed(series);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "0", "-1", "\"113\"", "113.0", "119", "9223372036854775808"})
+    void missingInvalidOrIdenticalTeamIdsCannotDeclareWinner(String value) throws Exception {
+        // 正の整数でないIDと両側が同じIDの試合は、勝者を推測しないことを確認します。
+        var game = winningGame(1, 1, 3, true, false);
+        ((ObjectNode) game.path("teams").path("away").path("team"))
+                .set("id", new JsonMapper().readTree(value));
+        var series = withUnknownGame(game);
+        assertEquals(2, series.getTeam2Wins());
+        assertUnconfirmed(series);
+    }
+
+    @Test
+    void missingTeamInformationDoesNotPreventOtherGamesBeingCounted() throws Exception {
+        // 片方のチーム情報が丸ごとない場合も、正常な他の試合の勝数は保持します。
+        var game = winningGame(1, 1, 3, true, false);
+        ((ObjectNode) game.path("teams")).remove("away");
+        var series = withUnknownGame(game);
+        assertEquals(2, series.getTeam2Wins());
+        assertUnconfirmed(series);
+    }
+
+    @Test
+    void identicalDuplicateIsCountedOnce() throws Exception {
+        // 同一シリーズの完全一致する重複は1件にまとめ、正しい2勝0敗を維持します。
+        var game = winningGame(1, 1, 3, true, false);
+        var series = summarize("F", game + "," + game + "," + winningGame(2, 2, 3, false, false));
+        assertEquals(2, series.getGames().size());
+        assertEquals(2, series.getTeam2Wins());
+        assertEquals(119L, series.getWinnerTeamId());
+        assertFalse(series.isResultsUncertain());
+    }
+
+    @Test
+    void conflictingDuplicateIsExcludedRegardlessOfEntryOrder() throws Exception {
+        // 同じ試合IDの内容が食い違う場合は、先に出た内容へ依存せずその試合を除外します。
+        var first = winningGame(1, 1, 3, true, false);
+        var conflict = winningGame(1, 1, 3, true, true);
+        for (String duplicates : List.of(first + "," + conflict, conflict + "," + first)) {
+            var series = summarize("F", duplicates + "," + winningGame(2, 2, 3, false, false));
+            assertEquals(0, series.getTeam1Wins());
+            assertEquals(1, series.getTeam2Wins());
+            assertUnconfirmed(series);
+        }
+    }
+
+    @Test
+    void sharedGameAcrossSeriesIsExcludedFromBoth() throws Exception {
+        // 別シリーズに重複した試合は両方で除外し、片方だけが先に集計されることを防ぎます。
+        var shared = winningGame(1, 1, 3, true, false);
+        respond(200, "{\"series\":[" + entry("first", "F", "NL Test", shared + "," + winningGame(2, 2, 3, false, false))
+                + "," + entry("second", "F", "NL Test", shared + "," + winningGame(3, 2, 3, false, false)) + "]}");
+        for (var series : service.getPostseasonSeries(2025)) {
+            assertEquals(1, series.getTeam2Wins());
+            assertUnconfirmed(series);
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"missing", "null", "5", "\"3\""})
+    void missingOrContradictorySeriesLengthCannotDeclareWinner(String value) throws Exception {
+        // 最大試合数の欠損・不正型・WCと異なる形式では、確認済み2勝と勝者確定を区別します。
+        var game = winningGame(1, 1, 3, true, false);
+        if ("missing".equals(value)) {
+            game.remove("gamesInSeries");
+        } else {
+            game.set("gamesInSeries", new JsonMapper().readTree(value));
+        }
+        var series = summarize("F", game + "," + winningGame(2, 2, 3, false, false));
+        assertEquals(2, series.getTeam2Wins());
+        assertUnconfirmed(series);
+    }
+
+    @Test
+    void unknownRoundAndHistoricalSeasonCannotUse2025Rules() throws Exception {
+        // 未知のラウンドと過去年度へ2025年の形式を無条件に適用しないことを確認します。
+        String games = winningGame(1, 1, 3, true, false) + "," + winningGame(2, 2, 3, false, false);
+        assertUnconfirmed(summarize("X", games));
+        respond(200, "{\"series\":[" + entry("test", "F", "NL Test", games) + "]}");
+        assertUnconfirmed(service.getPostseasonSeries(2024).getFirst());
+    }
+
+    @Test
+    void shortSeriesAndEmptyArrayKeepWinnerUndecided() throws Exception {
+        // 正常な1勝だけでは決着とせず、空配列でも勝者を設定しないことを確認します。
+        var shortSeries = summarize("F", winningGame(1, 1, 3, true, false).toString());
+        assertEquals(1, shortSeries.getTeam2Wins());
+        assertFalse(shortSeries.isResultsUncertain());
+        assertFalse(shortSeries.isWinnerConfirmed());
+        assertNull(shortSeries.getWinnerTeamName());
+        var empty = summarize("F", "");
+        assertEquals(0, empty.getTeam1Wins());
+        assertEquals(0, empty.getTeam2Wins());
+        assertUnconfirmed(empty);
+    }
+
+    @Test
+    void extraGamesAfterClinchingAndMissingGameNumbersAreUncertain() throws Exception {
+        // 決着後に追加試合がある場合と試合番号に欠落がある場合を矛盾として扱います。
+        String twoWins = winningGame(1, 1, 3, true, false) + "," + winningGame(2, 2, 3, false, false);
+        assertUnconfirmed(summarize("F", twoWins + "," + winningGame(3, 3, 3, true, true)));
+        assertUnconfirmed(summarize("F", winningGame(1, 1, 3, true, false) + ","
+                + winningGame(3, 3, 3, false, false)));
+    }
+
+    @Test
+    void firstTeamWinnerKeepsMatchingIdAndName() throws Exception {
+        // ID順で1番目のチームが勝つ場合も、勝者IDと名前を正しく対応させます。
+        var series = summarize("F", winningGame(1, 1, 3, true, true) + ","
+                + winningGame(2, 2, 3, false, true));
+        assertEquals(2, series.getTeam1Wins());
+        assertEquals(0, series.getTeam2Wins());
+        assertEquals(113L, series.getWinnerTeamId());
+        assertEquals("Reds", series.getWinnerTeamName());
+        assertFalse(series.isResultsUncertain());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"gameType,D", "season,2024"})
+    void gameMetadataContradictionsKeepWinnerUnconfirmed(String field, String value) throws Exception {
+        // 試合とシリーズで年度やラウンドが食い違う場合は、勝者を確定しないことを確認します。
+        var game = winningGame(1, 1, 3, true, false);
+        game.put(field, value);
+        assertUnconfirmed(summarize("F", game + "," + winningGame(2, 2, 3, false, false)));
+    }
+
+    @Test
+    void thirdTeamAndMissingTeamNameCannotProduceAConfirmedWinner() throws Exception {
+        // 3チーム目の混入やチーム名の欠損は矛盾・情報不足として安全に表示します。
+        var thirdTeam = winningGame(1, 1, 3, true, false);
+        ((ObjectNode) thirdTeam.path("teams").path("away").path("team")).put("id", 120);
+        assertUnconfirmed(withUnknownGame(thirdTeam));
+        var first = winningGame(1, 1, 3, true, false);
+        var second = winningGame(2, 2, 3, false, false);
+        ((ObjectNode) first.path("teams").path("home").path("team")).remove("name");
+        ((ObjectNode) second.path("teams").path("away").path("team")).remove("name");
+        assertUnconfirmed(summarize("F", first + "," + second));
     }
 }

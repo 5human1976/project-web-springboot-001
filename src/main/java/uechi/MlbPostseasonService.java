@@ -15,6 +15,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -32,9 +34,10 @@ import tools.jackson.databind.json.JsonMapper;
  * 【概要】
  * MLBポストシーズンのシリーズと試合を取得するクラスです。
  * リーグ・ラウンド別の表示順と日本時間の日時を整えます。
+ * 2025年の形式に従って確認済み勝数を集計し、欠損・矛盾がない場合だけ勝者を確定します。
  *
  * 【作成日】2026-11-29
- * 【最終更新日】2026-11-29
+ * 【最終更新日】2026-11-30
  *
  * @author masa
  * @version 1.0
@@ -89,6 +92,17 @@ public class MlbPostseasonService {
             }
             List<MlbPostseasonSeries> result = new ArrayList<>();
             Set<String> seriesIds = new HashSet<>();
+            // 同一シリーズ内の重複とは区別して、複数シリーズに出現する試合IDを調べます。
+            Map<Long, Set<String>> gameOwners = new HashMap<>();
+            for (JsonNode entry : root.path("series")) {
+                String owner = MlbJsonUtils.getProfileText(entry.path("series").path("id"));
+                for (JsonNode game : entry.path("games")) {
+                    Long pk = positiveId(game.path("gamePk"));
+                    if (pk != null) {
+                        gameOwners.computeIfAbsent(pk, key -> new HashSet<>()).add(owner);
+                    }
+                }
+            }
             for (JsonNode entry : root.path("series")) {
                 JsonNode meta = entry.path("series");
                 String id = MlbJsonUtils.getProfileText(meta.path("id"));
@@ -101,13 +115,30 @@ public class MlbPostseasonService {
                 // 試合IDを検証し、同じシリーズに含まれる試合を解析します。
                 List<MlbPostseasonGame> games = new ArrayList<>();
                 Map<Long, String> teams = new TreeMap<>();
-                Set<Long> gameIds = new HashSet<>();
+                Map<Long, JsonNode> uniqueGames = new LinkedHashMap<>();
+                Set<Long> ambiguousGames = new HashSet<>();
                 Set<String> leagues = new HashSet<>();
                 Set<String> descriptions = new java.util.TreeSet<>();
                 for (JsonNode game : entry.path("games")) {
                     Long pk = positiveId(game.path("gamePk"));
-                    if (!game.isObject() || pk == null || !gameIds.add(pk)) {
+                    if (!game.isObject() || pk == null) {
                         throw new IOException("MLB APIの試合IDが不正です。");
+                    }
+
+                    // 完全一致の重複は1件にまとめ、内容の違う重複と別シリーズの重複は集計から除外します。
+                    JsonNode previous = uniqueGames.putIfAbsent(pk, game);
+                    if ((previous != null && !previous.equals(game)) || gameOwners.get(pk).size() > 1) {
+                        ambiguousGames.add(pk);
+                    }
+                }
+                boolean metadataUncertain = false;
+                for (Map.Entry<Long, JsonNode> item : uniqueGames.entrySet()) {
+                    long pk = item.getKey();
+                    JsonNode game = item.getValue();
+                    // 試合側にも年度やラウンドがある場合は、シリーズ情報との食い違いを記録します。
+                    if ((game.has("gameType") && !type.equals(game.path("gameType").asString()))
+                            || (game.has("season") && !String.valueOf(season).equals(game.path("season").asString()))) {
+                        metadataUncertain = true;
                     }
                     String description = MlbJsonUtils.getProfileText(game.path("seriesDescription"));
                     descriptions.add(description);
@@ -116,9 +147,6 @@ public class MlbPostseasonService {
                     games.add(parsed);
                     addTeam(teams, parsed.getAwayTeamId(), parsed.getAwayTeamName());
                     addTeam(teams, parsed.getHomeTeamId(), parsed.getHomeTeamName());
-                }
-                if (teams.size() > 2) {
-                    throw new IOException("MLB APIのシリーズに3チーム以上が含まれています。");
                 }
 
                 // 試合番号を優先し、欠損時は日時とIDを使って安定した順序にします。
@@ -131,10 +159,12 @@ public class MlbPostseasonService {
                 Long team2 = ids.size() < 2 ? null : ids.get(1);
                 String league = "W".equals(type) ? "WS"
                         : leagues.size() == 1 ? leagues.iterator().next() : "UNKNOWN";
-                result.add(new MlbPostseasonSeries(season, id, type, league,
+                // 表示順を維持したまま、試合ごとの根拠と2025年の形式から勝敗を集計します。
+                result.add(summarize(season, id, type, league,
                         descriptions.isEmpty() ? "-" : String.join(" / ", descriptions),
                         team1, team1 == null ? "-" : teams.get(team1),
-                        team2, team2 == null ? "-" : teams.get(team2), games));
+                        team2, team2 == null ? "-" : teams.get(team2), games, ambiguousGames,
+                        metadataUncertain || teams.size() != 2));
             }
 
             // ALのWC・DS・CS、NLのWC・DS・CS、WS、分類不明の順に並べます。
@@ -167,7 +197,101 @@ public class MlbPostseasonService {
                 MlbJsonUtils.getBattingStat(away, "score"),
                 positiveId(home.path("team").path("id")),
                 MlbJsonUtils.getProfileText(home.path("team").path("name")),
-                MlbJsonUtils.getBattingStat(home, "score"));
+                MlbJsonUtils.getBattingStat(home, "score"),
+                booleanValue(away.path("isWinner")), booleanValue(home.path("isWinner")),
+                isCompleted(game.path("status")), MlbJsonUtils.getBattingStat(game, "gamesInSeries"));
+    }
+
+    private Boolean booleanValue(JsonNode value) {
+        // JSON booleanだけを受け入れ、欠損・null・文字列・数値をfalseに変換しないようにします。
+        return value.isBoolean() ? value.asBoolean() : null;
+    }
+
+    private boolean isCompleted(JsonNode status) {
+        // 2025年の実APIで確認した終了状態が各項目で一致する試合だけを終了済みとします。
+        return "Final".equals(status.path("abstractGameState").asString())
+                && "Final".equals(status.path("detailedState").asString())
+                && "F".equals(status.path("codedGameState").asString())
+                && "F".equals(status.path("statusCode").asString());
+    }
+
+    private MlbPostseasonSeries summarize(int season, String id, String type, String league, String description,
+            Long team1, String name1, Long team2, String name2, List<MlbPostseasonGame> games,
+            Set<Long> ambiguousGames, boolean metadataUncertain) {
+        // 2025年だけにラウンド別の必要勝数を適用し、未対応の年度やラウンドは未確定とします。
+        int requiredWins = season != 2025 ? 0 : switch (type) {
+            case "F" -> 2;
+            case "D" -> 3;
+            case "L", "W" -> 4;
+            default -> 0;
+        };
+        int maximumGames = requiredWins * 2 - 1;
+        boolean uncertain = metadataUncertain || requiredWins == 0 || games.isEmpty()
+                || games.size() > maximumGames || "-".equals(name1) || "-".equals(name2);
+        int wins1 = 0;
+        int wins2 = 0;
+        for (int index = 0; index < games.size(); index++) {
+            MlbPostseasonGame game = games.get(index);
+            // 最大試合数と試合番号を確認し、欠落や形式の矛盾を勝者確定の根拠にしないようにします。
+            if (!Integer.valueOf(maximumGames).equals(game.getGamesInSeries())
+                    || !Integer.valueOf(index + 1).equals(game.getSeriesGameNumber())) {
+                uncertain = true;
+            }
+
+            // 試合ID・終了状態・両チームID・勝者フラグ・得点の根拠がそろう試合だけを集計します。
+            Long winner = confirmedGameWinner(game, team1, team2);
+            if (ambiguousGames.contains(game.getGamePk()) || winner == null) {
+                uncertain = true;
+                continue;
+            }
+            if (winner.equals(team1)) {
+                wins1++;
+            } else {
+                wins2++;
+            }
+
+            // 決着後の追加試合を検出し、正常な試合の勝数とシリーズ全体の矛盾を区別します。
+            if (requiredWins > 0 && (wins1 >= requiredWins || wins2 >= requiredWins)
+                    && index < games.size() - 1) {
+                uncertain = true;
+            }
+        }
+
+        // 不明・矛盾がなく、一方だけが必要勝数に到達した場合に勝者IDと名前を対応させます。
+        Long winnerId = null;
+        String winnerName = null;
+        if (!uncertain && wins1 == requiredWins && wins2 < requiredWins) {
+            winnerId = team1;
+            winnerName = name1;
+        } else if (!uncertain && wins2 == requiredWins && wins1 < requiredWins) {
+            winnerId = team2;
+            winnerName = name2;
+        }
+        return new MlbPostseasonSeries(season, id, type, league, description, team1, name1, team2, name2,
+                games, wins1, wins2, winnerId, winnerName, uncertain);
+    }
+
+    private Long confirmedGameWinner(MlbPostseasonGame game, Long team1, Long team2) {
+        // シリーズの2チームと一致しないIDや欠損ID、未終了の試合では勝者を推測しないようにします。
+        Long away = game.getAwayTeamId();
+        Long home = game.getHomeTeamId();
+        if (!game.isCompleted() || away == null || home == null || away.equals(home)
+                || team1 == null || team2 == null
+                || !(Set.of(team1, team2).containsAll(List.of(away, home)))) {
+            return null;
+        }
+
+        // 両方のフラグがbooleanで一方だけtrue、得点が非負かつフラグと一致する場合だけ採用します。
+        Boolean awayWins = game.getAwayIsWinner();
+        Boolean homeWins = game.getHomeIsWinner();
+        Integer awayScore = game.getAwayScore();
+        Integer homeScore = game.getHomeScore();
+        if (awayWins == null || homeWins == null || awayWins.equals(homeWins)
+                || awayScore == null || homeScore == null || awayScore < 0 || homeScore < 0
+                || awayScore.equals(homeScore) || awayWins != (awayScore > homeScore)) {
+            return null;
+        }
+        return awayWins ? away : home;
     }
 
     private Long positiveId(JsonNode node) {

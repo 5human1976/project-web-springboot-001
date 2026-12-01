@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<body>
+<aside class="app-sidebar" th:fragment="sidebar(activeMenu)">
+    <nav class="app-nav" aria-label="メインメニュー">
+        <p class="app-nav-label">EXPLORE MLB</p>
+        <ul class="app-nav-list">
+            <li><a class="app-nav-link" th:href="@{/mlb}"
+                   th:classappend="${activeMenu == 'games' ? 'is-active' : ''}"
+                   th:attr="aria-current=${activeMenu == 'games' ? 'page' : null}">試合一覧</a></li>
+            <li><a class="app-nav-link" th:href="@{/mlb/standings}"
+                   th:classappend="${activeMenu == 'standings' ? 'is-active' : ''}"
+                   th:attr="aria-current=${activeMenu == 'standings' ? 'page' : null}">順位表</a></li>
+            <li><a class="app-nav-link" th:href="@{/mlb/postseason}"
+                   th:classappend="${activeMenu == 'postseason' ? 'is-active' : ''}"
+                   th:attr="aria-current=${activeMenu == 'postseason' ? 'page' : null}">ポストシーズン</a></li>
+        </ul>
+    </nav>
+</aside>
+</body>
+</html>

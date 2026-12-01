@@ -1,0 +1,147 @@
+/* 共通レイアウトの配色・寸法をここで管理します。 */
+:root {
+    --app-header-bg: #152B45;
+    --app-sidebar-bg: #1E354F;
+    --app-main-bg: #F3F6FA;
+    --app-card-bg: #FFFFFF;
+    --app-accent: #275F99;
+    --app-text: #21374F;
+    --app-muted: #61758B;
+    --app-sidebar-text: #CEDCEB;
+    --app-active-text: #FFFFFF;
+    --app-border: #DEE5ED;
+    --app-nav-hover-bg: #294766;
+    --app-focus: #8AC9FF;
+    --app-brand-height: 48px;
+    --app-news-row-height: 32px;
+    --app-header-padding-block: 8px;
+    --app-news-font-size: 16px;
+    --app-header-height: calc(var(--app-brand-height) + 3 * var(--app-news-row-height) + 2 * var(--app-header-padding-block));
+    --app-sidebar-width: 220px;
+    --app-space: 24px;
+    --app-nav-space: 12px;
+    --app-radius: 10px;
+}
+
+/* body.app-layoutで使用します。ページ全体ではなくmainだけをスクロールします。 */
+.app-layout {
+    display: grid;
+    grid-template-areas: "header header" "sidebar main";
+    grid-template-columns: var(--app-sidebar-width) minmax(0, 1fr);
+    grid-template-rows: var(--app-header-height) minmax(0, 1fr);
+    height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    overflow: hidden;
+    color: var(--app-text);
+    background: var(--app-main-bg);
+    font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif;
+    line-height: 1.6;
+}
+.app-header, .app-sidebar, .app-main, .app-card,
+.app-nav-list, .app-nav-link, .app-table-scroll {
+    box-sizing: border-box;
+}
+.app-header {
+    grid-area: header;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--app-brand-height) repeat(3, var(--app-news-row-height));
+    align-items: center;
+    min-width: 0;
+    padding: var(--app-header-padding-block) var(--app-space);
+    color: var(--app-active-text);
+    background: var(--app-header-bg);
+}
+.app-brand { display: flex; flex-direction: column; justify-content: center; min-width: 0; height: var(--app-brand-height); line-height: 1.2; }
+/* 各ニュース行を独立させ、長い文字列は1行の省略表示にします。 */
+.app-header-news {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    height: var(--app-news-row-height);
+    color: var(--app-sidebar-text);
+    font-size: var(--app-news-font-size);
+    line-height: 1.5;
+}
+.app-header-news-text {
+    display: block;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+.app-brand-name { font-size: 20px; font-weight: 800; letter-spacing: 0.08em; }
+.app-brand-subtitle {
+    margin-top: 4px;
+    color: var(--app-sidebar-text);
+    font-size: 9px;
+    letter-spacing: 0.2em;
+}
+.app-sidebar {
+    grid-area: sidebar;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    padding: var(--app-space) var(--app-nav-space);
+    color: var(--app-sidebar-text);
+    background: var(--app-sidebar-bg);
+    overscroll-behavior: contain;
+}
+.app-nav-label {
+    margin: 0 var(--app-nav-space) 16px;
+    color: var(--app-sidebar-text);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.16em;
+}
+.app-nav-list { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.app-nav-link {
+    display: block;
+    padding: 11px var(--app-nav-space);
+    border-left: 3px solid transparent;
+    border-radius: 6px;
+    color: var(--app-sidebar-text);
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 600;
+}
+.app-nav-link:hover { color: var(--app-active-text); background: var(--app-nav-hover-bg); }
+.app-nav-link.is-active {
+    border-left-color: var(--app-focus);
+    color: var(--app-active-text);
+    background: var(--app-accent);
+}
+.app-nav-link.is-active:hover { background: var(--app-nav-hover-bg); }
+.app-nav-link:focus-visible { outline: 2px solid var(--app-focus); outline-offset: -2px; }
+.app-main {
+    grid-area: main;
+    min-width: 0;
+    min-height: 0;
+    overflow: auto;
+    padding: var(--app-space);
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+}
+.app-card {
+    min-width: 0;
+    padding: var(--app-space);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    background: var(--app-card-bg);
+}
+/* 幅広い表はこの要素内で横スクロールします。表・フォーム自体は上書きしません。 */
+.app-table-scroll { max-width: 100%; min-width: 0; overflow-x: auto; }
+
+/* 狭い画面はメニューを上段へ移動し、mainの独立スクロールを維持します。 */
+@media (max-width: 640px) {
+    .app-layout {
+        grid-template-areas: "header" "sidebar" "main";
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: var(--app-header-height) auto minmax(0, 1fr);
+    }
+    .app-sidebar { padding: var(--app-nav-space); max-height: 30vh; max-height: 30dvh; }
+    .app-nav-label { margin: 0 4px 8px; }
+    .app-nav-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
+    .app-nav-link { padding: 10px 4px; font-size: 12px; text-align: center; overflow-wrap: anywhere; }
+}

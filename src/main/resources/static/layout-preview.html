@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>共通レイアウト確認 | MLB DATA HUB</title>
+    <link rel="stylesheet" href="/css/layout.css">
+    <style>
+        /* 確認用コンテンツの装飾です。共通CSSには含めません。 */
+        .preview-intro { margin-bottom: 24px; }
+        .preview-eyebrow { margin: 0 0 8px; color: var(--app-accent); font-size: 11px; font-weight: 700; letter-spacing: .15em; }
+        .preview-intro h1 { margin: 0 0 8px; font-size: clamp(24px, 3vw, 34px); letter-spacing: -.03em; }
+        .preview-intro p:last-child { margin: 0; color: var(--app-muted); font-size: 14px; }
+        .preview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
+        .preview-grid h2 { margin: 0 0 12px; font-size: 13px; color: var(--app-muted); font-weight: 500; }
+        .preview-value { margin: 0; font-size: 30px; font-weight: 700; }
+        .preview-value small { font-size: 12px; color: var(--app-muted); font-weight: 400; }
+        .preview-section { margin-bottom: 24px; }
+        .preview-section h2 { margin: 0 0 12px; font-size: 18px; }
+        .preview-section p { color: var(--app-muted); font-size: 14px; }
+        .preview-section table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px; }
+        .preview-section th, .preview-section td { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--app-border); white-space: nowrap; }
+        .preview-section th { color: var(--app-muted); background: var(--app-main-bg); font-size: 12px; }
+        .preview-placeholder { display: grid; gap: 12px; margin-top: 24px; }
+        .preview-placeholder span { height: 12px; border-radius: 3px; background: var(--app-main-bg); }
+        .preview-placeholder span:nth-child(2) { width: 75%; }
+        .preview-placeholder span:nth-child(3) { width: 45%; }
+        .preview-note { color: var(--app-muted); font-size: 12px; padding-bottom: 12px; }
+        @media (max-width: 640px) {
+            .preview-grid { grid-template-columns: minmax(0, 1fr); }
+            .preview-value { font-size: 26px; }
+        }
+    </style>
+</head>
+<body class="app-layout">
+    <!-- 静的プレビューのためFragmentと同じ構造を直接配置します。 -->
+    <header class="app-header">
+        <div class="app-brand">
+            <span class="app-brand-name">MLB DATA HUB</span>
+            <span class="app-brand-subtitle">BASEBALL INFORMATION</span>
+        </div>
+        <div class="app-header-news" aria-label="MLB全体ニュース">
+            <span class="app-header-news-text">MLB全体ニュース：ここにリーグ全体の最新情報を表示します。（レイアウト確認用）</span>
+        </div>
+        <div class="app-header-news" aria-label="お気に入りチームニュース">
+            <span class="app-header-news-text">お気に入りチームニュース：ここにチームの試合情報や選手のニュースを表示します。（レイアウト確認用）</span>
+        </div>
+        <div class="app-header-news" aria-label="その他情報">
+            <span class="app-header-news-text">その他情報：ここに注目の試合日程やお知らせなどを表示します。（レイアウト確認用）</span>
+        </div>
+    </header>
+    <aside class="app-sidebar">
+        <nav class="app-nav" aria-label="メインメニュー">
+            <p class="app-nav-label">EXPLORE MLB</p>
+            <ul class="app-nav-list">
+                <li><a class="app-nav-link is-active" href="/mlb" aria-current="page">試合一覧</a></li>
+                <li><a class="app-nav-link" href="/mlb/standings">順位表</a></li>
+                <li><a class="app-nav-link" href="/mlb/postseason">ポストシーズン</a></li>
+            </ul>
+        </nav>
+    </aside>
+    <main class="app-main" id="main-content" tabindex="0" aria-label="レイアウト確認コンテンツ">
+        <div class="preview-intro">
+            <p class="preview-eyebrow">LAYOUT PREVIEW</p>
+            <h1>MLB情報を、ひとつの場所に。</h1>
+            <p>共通レイアウトの確認用ページです。以下はダミーコンテンツで、実際の試合データではありません。</p>
+        </div>
+        <div class="preview-grid">
+            <section class="app-card">
+                <h2>HEADER</h2><p class="preview-value">160 <small>px / 画面上部</small></p>
+            </section>
+            <section class="app-card">
+                <h2>SIDEBAR</h2><p class="preview-value">220 <small>px / PC表示</small></p>
+            </section>
+            <section class="app-card">
+                <h2>MAIN CONTENT</h2><p class="preview-value">24 <small>px / 内側の余白</small></p>
+            </section>
+        </div>
+        <section class="app-card preview-section">
+            <p class="preview-eyebrow">01 / TABLE</p>
+            <h2>幅の広い表の表示確認</h2>
+            <p>狭い画面では表の領域だけを横スクロールできます。チーム名・数値は確認用です。</p>
+            <div class="app-table-scroll" tabindex="0" role="region" aria-label="横スクロール可能なダミー成績表">
+                <table>
+                    <thead><tr><th scope="col">チーム</th><th scope="col">試合</th><th scope="col">勝</th><th scope="col">敗</th><th scope="col">勝率</th><th scope="col">得点</th><th scope="col">失点</th><th scope="col">状態</th></tr></thead>
+                    <tbody>
+                        <tr><td>サンプルチーム A</td><td>10</td><td>6</td><td>4</td><td>.600</td><td>42</td><td>35</td><td>ダミーデータ</td></tr>
+                        <tr><td>サンプルチーム B</td><td>10</td><td>5</td><td>5</td><td>.500</td><td>38</td><td>38</td><td>ダミーデータ</td></tr>
+                        <tr><td>サンプルチーム C</td><td>10</td><td>4</td><td>6</td><td>.400</td><td>35</td><td>42</td><td>ダミーデータ</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+        <section class="app-card preview-section">
+            <p class="preview-eyebrow">02 / SCROLL</p><h2>メイン領域のスクロール</h2>
+            <p>この領域を下へスクロールし、ヘッダーとメニューが同じ位置に残ることを確認します。</p>
+            <div class="preview-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
+        </section>
+        <section class="app-card preview-section">
+            <p class="preview-eyebrow">03 / CONTENT</p><h2>情報をまとめるカード</h2>
+            <p>白いカードと明るい背景で情報を区切ります。今後の試合情報や成績表示を配置する領域です。</p>
+            <div class="preview-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
+        </section>
+        <section class="app-card preview-section">
+            <p class="preview-eyebrow">04 / NAVIGATION</p><h2>メニューの表示確認</h2>
+            <p>「試合一覧」を選択中の状態で表示しています。他の項目にマウスを重ねたり、Tabキーで移動したりして確認できます。</p>
+            <div class="preview-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
+        </section>
+        <section class="app-card preview-section">
+            <p class="preview-eyebrow">05 / RESPONSIVE</p><h2>狭い画面での表示</h2>
+            <p>画面幅が640px以下になると、メニューをヘッダーの下へ配置します。内容にはメイン領域のスクロールでアクセスできます。</p>
+            <div class="preview-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
+        </section>
+        <p class="preview-note">プレビューの末尾です。この画面からMLB APIへの通信は行いません。</p>
+    </main>
+</body>
+</html>

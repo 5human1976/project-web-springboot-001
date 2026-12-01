@@ -193,12 +193,12 @@ class MlbPostseasonServiceTests {
                 mock(MlbTeamService.class), mock(MlbPlayerService.class), postseason);
         when(postseason.getPostseasonSeries(2025)).thenReturn(List.of());
         var model = new ExtendedModelMap();
-        assertEquals("mlb-postseason", controller.postseason(model));
+        assertEquals("mlb-postseason", controller.postseason(null, model));
         assertEquals(2025, model.get("season"));
         assertEquals(List.of(), model.get("series"));
         when(postseason.getPostseasonSeries(2025)).thenThrow(new IllegalStateException());
         var failed = new ExtendedModelMap();
-        assertEquals("mlb-postseason", controller.postseason(failed));
+        assertEquals("mlb-postseason", controller.postseason(null, failed));
         assertEquals(2025, failed.get("season"));
         assertTrue(failed.containsAttribute("errorMessage"));
     }

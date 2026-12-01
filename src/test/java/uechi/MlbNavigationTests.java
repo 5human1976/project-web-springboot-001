@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.MvcResult;
  * ポストシーズン連携と既存の通常試合・順位表の画面遷移の回帰確認に使用します。
  *
  * 【作成日】2026-11-30
- * 【最終更新日】2026-11-30
+ * 【最終更新日】2026-12-01
  *
  * @author masa
  * @version 1.0
@@ -64,8 +64,10 @@ class MlbNavigationTests {
         // 一覧の試合IDから実際の詳細リンクを生成するためのシリーズを用意します。
         var game = new MlbPostseasonGame(813024, 1, "2025-10-01T01:00:00Z",
                 "2025-10-01 10:00", "Final", 113L, "Away", 1, 119L, "Home", 2);
-        when(postseason.getPostseasonSeries(2025)).thenReturn(List.of(new MlbPostseasonSeries(
-                2025, "series", "W", "WS", "World Series", 113L, "Away", 119L, "Home", List.of(game))));
+        for (int year : MlbPostseasonRules.supportedSeasons()) {
+            when(postseason.getPostseasonSeries(year)).thenReturn(List.of(new MlbPostseasonSeries(
+                    year, "series", "W", "WS", "World Series", 113L, "Away", 119L, "Home", List.of(game))));
+        }
     }
 
     @Test
@@ -76,7 +78,67 @@ class MlbNavigationTests {
         var detail = page(link);
         assertEquals(2025, detail.getModelAndView().getModel().get("postseasonSeason"));
         assertEquals("postseason", detail.getModelAndView().getModel().get("from"));
-        assertOnlyReturn(html(detail), "← ポストシーズン一覧へ戻る", "/mlb/postseason");
+        assertOnlyReturn(html(detail), "← ポストシーズン一覧へ戻る", "/mlb/postseason?season=2025");
+    }
+
+    @Test
+    void missingSeasonDefaultsTo2025() throws Exception {
+        // 年度未指定の場合だけ2025年を取得し、初期選択とフォームを表示することを確認します。
+        var result = page("/mlb/postseason");
+        assertEquals(2025, result.getModelAndView().getModel().get("season"));
+        assertSeasonForm(html(result), 2025);
+        verify(postseason).getPostseasonSeries(2025);
+        verifyNoMoreInteractions(postseason);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2022, 2023, 2024, 2025, 2026})
+    void selectedSeasonControlsServiceFormAndGameReturn(int year) throws Exception {
+        // 全対応年度で選択肢・選択状態・詳細リンクと、元年度への戻りを確認します。
+        var result = page("/mlb/postseason?season=" + year);
+        assertEquals(year, result.getModelAndView().getModel().get("season"));
+        assertEquals(MlbPostseasonRules.supportedSeasons(), result.getModelAndView().getModel().get("seasonOptions"));
+        String rendered = html(result);
+        assertSeasonForm(rendered, year);
+        assertTrue(rendered.contains(year + "</span>年 ポストシーズン"));
+        String detailLink = links(rendered, "/mlb/game/").getFirst();
+        assertEquals(postseasonGame(year), detailLink);
+        assertOnlyReturn(html(page(detailLink)), "← ポストシーズン一覧へ戻る", "/mlb/postseason?season=" + year);
+        verify(postseason).getPostseasonSeries(year);
+        verifyNoMoreInteractions(postseason);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2021", "2027", "-1", "0", "abc", "2147483648", "", " ", " 2024 ", "<script>"})
+    void invalidSeasonShowsReusableFormWithoutCallingService(String input) throws Exception {
+        // 未対応年度・空文字・空白・不正値で通信せず、初期選択と入力エラーだけを表示します。
+        var result = mvc.perform(get("/mlb/postseason").param("season", input))
+                .andExpect(status().isOk()).andExpect(view().name("mlb-postseason"))
+                .andExpect(model().attributeExists("errorMessage"))
+                .andExpect(model().attributeDoesNotExist("series")).andReturn();
+        assertEquals(2025, result.getModelAndView().getModel().get("season"));
+        String rendered = html(result);
+        assertSeasonForm(rendered, 2025);
+        assertTrue(rendered.contains("対応している年度を選択してください。"));
+        assertFalse(rendered.contains("年 ポストシーズン"));
+        assertOnlyReturn(rendered, "← 試合一覧へ戻る", "/mlb");
+        verifyNoInteractions(postseason, games, standings, players, teams);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2022, 2023, 2024, 2025, 2026})
+    void postseasonApiFailureKeepsSelectedYearAndForm(int year) throws Exception {
+        // 取得失敗時も検証済み年度とフォーム、通常試合一覧への戻るリンクを保持します。
+        when(postseason.getPostseasonSeries(year)).thenThrow(new IllegalStateException());
+        var result = page("/mlb/postseason?season=" + year);
+        assertEquals(year, result.getModelAndView().getModel().get("season"));
+        assertNotNull(result.getModelAndView().getModel().get("errorMessage"));
+        String rendered = html(result);
+        assertSeasonForm(rendered, year);
+        assertTrue(rendered.contains("MLBポストシーズン情報の取得に失敗しました。"));
+        assertOnlyReturn(rendered, "← 試合一覧へ戻る", "/mlb");
+        verify(postseason).getPostseasonSeries(year);
+        verifyNoMoreInteractions(postseason);
     }
 
     @ParameterizedTest
@@ -96,57 +158,61 @@ class MlbNavigationTests {
         assertEquals(uncertain, rendered.contains("確認済みの勝数です。"));
     }
 
-    @Test
-    void allHomeAndAwayLinksCarryNavigation() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {2022, 2023, 2024, 2025, 2026})
+    void allHomeAndAwayLinksCarryNavigation(int year) throws Exception {
         // Home・Awayのチーム6リンクと野手・投手10リンクの引き継ぎを確認します。
-        String detail = html(page(postseasonGame() + "&targetDate=2025-10-01"));
+        String detail = html(page(postseasonGame(year) + "&targetDate=2025-10-01"));
         var teamLinks = links(detail, "/mlb/team/");
         var playerLinks = links(detail, "/mlb/player/");
         assertEquals(6, teamLinks.size());
         assertEquals(10, playerLinks.size());
         for (String link : java.util.stream.Stream.concat(teamLinks.stream(), playerLinks.stream()).toList()) {
-            assertNavigation(link);
+            assertNavigation(link, year);
             assertTrue(link.contains("targetDate=2025-10-01"));
             var model = page(link).getModelAndView().getModel();
             assertEquals("postseason", model.get("from"));
-            assertEquals(2025, model.get("postseasonSeason"));
+            assertEquals(year, model.get("postseasonSeason"));
             assertEquals(813024L, model.get("gamePk"));
         }
     }
 
-    @Test
-    void teamRosterYearAndPlayerRoundTripKeepPostseasonYear() throws Exception {
-        // ロスターを2024年に変更しても、元の2025年ポストシーズンまで戻れることを確認します。
-        String teamUrl = links(html(page(postseasonGame() + "&targetDate=2025-10-01")), "/mlb/team/").getFirst();
-        String team = html(page(teamUrl + "&season=2024"));
-        for (String[] field : new String[][] {{"from", "postseason"}, {"postseasonSeason", "2025"},
+    @ParameterizedTest
+    @ValueSource(ints = {2022, 2023, 2024, 2025, 2026})
+    void teamRosterYearAndPlayerRoundTripKeepPostseasonYear(int year) throws Exception {
+        // ロスターを別年度に変更しても、全対応年度の元のポストシーズンまで戻れることを確認します。
+        int rosterSeason = year == 2024 ? 2023 : 2024;
+        String teamUrl = links(html(page(postseasonGame(year) + "&targetDate=2025-10-01")), "/mlb/team/").getFirst();
+        String team = html(page(teamUrl + "&season=" + rosterSeason));
+        for (String[] field : new String[][] {{"from", "postseason"}, {"postseasonSeason", String.valueOf(year)},
                 {"gamePk", "813024"}, {"targetDate", "2025-10-01"}}) {
             assertTrue(team.contains("name=\"" + field[0] + "\" value=\"" + field[1] + "\""));
         }
-        verify(teams).getTeamRoster(113, 2024);
+        verify(teams).getTeamRoster(113, rosterSeason);
         String playerLink = links(team, "/mlb/player/").getFirst();
-        assertNavigation(playerLink);
-        assertTrue(playerLink.contains("season=2024"));
+        assertNavigation(playerLink, year);
+        assertTrue(playerLink.contains("season=" + rosterSeason));
         String player = html(page(playerLink));
         String backToTeam = links(player, "/mlb/team/").getFirst();
         assertOnlyReturn(player, "← チーム詳細へ戻る", backToTeam);
-        assertNavigation(backToTeam);
-        assertTrue(backToTeam.contains("season=2024"));
+        assertNavigation(backToTeam, year);
+        assertTrue(backToTeam.contains("season=" + rosterSeason));
         String backToGame = links(html(page(backToTeam)), "/mlb/game/").getFirst();
-        assertNavigation(backToGame);
-        assertOnlyReturn(html(page(backToGame)), "← ポストシーズン一覧へ戻る", "/mlb/postseason");
+        assertNavigation(backToGame, year);
+        assertOnlyReturn(html(page(backToGame)), "← ポストシーズン一覧へ戻る", "/mlb/postseason?season=" + year);
     }
 
-    @Test
-    void playerReturnsDirectlyToPostseasonGame() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {2022, 2023, 2024, 2025, 2026})
+    void playerReturnsDirectlyToPostseasonGame(int year) throws Exception {
         // 試合から直接開いた選手は、日付とポストシーズン情報を保持して試合へ戻します。
-        String playerUrl = links(html(page(postseasonGame() + "&targetDate=2025-10-01")), "/mlb/player/").getFirst();
+        String playerUrl = links(html(page(postseasonGame(year) + "&targetDate=2025-10-01")), "/mlb/player/").getFirst();
         String player = html(page(playerUrl));
         String back = links(player, "/mlb/game/").getFirst();
-        assertNavigation(back);
+        assertNavigation(back, year);
         assertTrue(back.contains("targetDate=2025-10-01"));
         assertOnlyReturn(player, "← 試合詳細へ戻る", back);
-        assertOnlyReturn(html(page(back)), "← ポストシーズン一覧へ戻る", "/mlb/postseason");
+        assertOnlyReturn(html(page(back)), "← ポストシーズン一覧へ戻る", "/mlb/postseason?season=" + year);
     }
 
     @Test
@@ -161,10 +227,11 @@ class MlbNavigationTests {
         assertOnlyReturn(html(page("/mlb/game/813024")), "← 試合一覧へ戻る", "/mlb");
     }
 
-    @Test
-    void standingsTeamPlayerRoundTripPreservesStandingsPriority() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {2022, 2023, 2024, 2025, 2026})
+    void standingsTeamPlayerRoundTripPreservesStandingsPriority(int year) throws Exception {
         // 順位表からの経路では試合IDやポストシーズン年度があっても順位表を優先します。
-        String teamUrl = "/mlb/team/119?season=2025&from=standings&gamePk=813024&postseasonSeason=2025";
+        String teamUrl = "/mlb/team/119?season=2025&from=standings&gamePk=813024&postseasonSeason=" + year;
         String team = html(page(teamUrl));
         assertTrue(team.contains("name=\"from\" value=\"standings\""));
         String player = html(page(links(team, "/mlb/player/").getFirst()));
@@ -174,7 +241,7 @@ class MlbNavigationTests {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"2024", "2026", "0", "-1", "abc", "2147483648", ""})
+    @ValueSource(strings = {"2021", "2027", "0", "-1", "abc", "2147483648", ""})
     void invalidPostseasonYearFallsBackOnEveryDetailPage(String year) throws Exception {
         // 不正な年度を補完せず、選手・チームを経由した場合も日付指定一覧へ戻します。
         for (String path : List.of("/mlb/game/813024", "/mlb/player/10", "/mlb/team/119")) {
@@ -201,8 +268,9 @@ class MlbNavigationTests {
         }
     }
 
-    @Test
-    void apiFailuresKeepNavigationOnAllDetailPages() throws Exception {
+    @ParameterizedTest
+    @ValueSource(ints = {2022, 2023, 2024, 2025, 2026})
+    void apiFailuresKeepNavigationOnAllDetailPages(int year) throws Exception {
         // 各APIを失敗させても、エラー画面に戻るための情報と単一の戻るリンクを保持します。
         when(games.getGameDetail(anyLong())).thenThrow(new IllegalStateException());
         when(players.getPlayerProfile(anyLong())).thenThrow(new IllegalStateException());
@@ -210,27 +278,32 @@ class MlbNavigationTests {
         when(players.getPlayerPitchingYearByYear(anyLong())).thenThrow(new IllegalStateException());
         when(teams.getTeamProfile(anyLong())).thenThrow(new IllegalStateException());
         when(teams.getTeamRoster(anyLong(), anyInt())).thenThrow(new IllegalStateException());
-        assertOnlyReturn(html(page(postseasonGame())), "← ポストシーズン一覧へ戻る", "/mlb/postseason");
+        assertOnlyReturn(html(page(postseasonGame(year))), "← ポストシーズン一覧へ戻る", "/mlb/postseason?season=" + year);
         for (String path : List.of("/mlb/player/10", "/mlb/team/119")) {
-            var result = page(path + "?from=postseason&postseasonSeason=2025&gamePk=813024&season=2024&targetDate=2025-10-01");
+            var result = page(path + "?from=postseason&postseasonSeason=" + year + "&gamePk=813024&season=2024&targetDate=2025-10-01");
             var model = result.getModelAndView().getModel();
-            assertEquals(2025, model.get("postseasonSeason"));
+            assertEquals(year, model.get("postseasonSeason"));
             assertEquals("postseason", model.get("from"));
             assertNotNull(model.get("errorMessage"));
             String back = links(html(result), "/mlb/game/").getFirst();
-            assertNavigation(back);
+            assertNavigation(back, year);
             assertOnlyReturn(html(result), "← 試合詳細へ戻る", back);
         }
-        String player = html(page("/mlb/player/10?teamId=119&season=2024&from=postseason&postseasonSeason=2025&gamePk=813024"));
+        String player = html(page("/mlb/player/10?teamId=119&season=2024&from=postseason&postseasonSeason=" + year + "&gamePk=813024"));
         String back = links(player, "/mlb/team/").getFirst();
-        assertNavigation(back);
+        assertNavigation(back, year);
         assertTrue(back.contains("season=2024"));
         assertOnlyReturn(player, "← チーム詳細へ戻る", back);
     }
 
     private String postseasonGame() {
         // 共通のポストシーズン試合URLを返します。
-        return "/mlb/game/813024?from=postseason&postseasonSeason=2025";
+        return postseasonGame(2025);
+    }
+
+    private String postseasonGame(int year) {
+        // ロスター年度とは独立した遷移元の年度を指定します。
+        return "/mlb/game/813024?from=postseason&postseasonSeason=" + year;
     }
 
     private MvcResult page(String url) throws Exception {
@@ -250,11 +323,26 @@ class MlbNavigationTests {
                 .filter(link -> link.startsWith(prefix)).toList();
     }
 
-    private void assertNavigation(String url) {
+    private void assertNavigation(String url, int year) {
         // 試合IDとポストシーズンの年度・遷移元がURL内に保持されることを確認します。
         assertTrue(url.contains("813024"), url);
         assertTrue(url.contains("from=postseason"), url);
-        assertTrue(url.contains("postseasonSeason=2025"), url);
+        assertTrue(url.contains("postseasonSeason=" + year), url);
+    }
+
+    private void assertSeasonForm(String html, int year) {
+        // GETフォーム・降順の5選択肢・単一の選択状態・フォーム直下の補足文を確認します。
+        assertTrue(Pattern.compile("<form method=\"get\" action=\"/mlb/postseason\"[^>]*>").matcher(html).find());
+        assertTrue(html.contains("<label for=\"season\">対象年度</label>"));
+        assertTrue(html.contains("<select id=\"season\" name=\"season\""));
+        var options = Pattern.compile("<option([^>]*)>([^<]*)</option>").matcher(html).results().toList();
+        assertEquals(List.of("2026年", "2025年", "2024年", "2023年", "2022年"),
+                options.stream().map(option -> option.group(2)).toList());
+        var selected = options.stream().filter(option -> option.group(1).contains("selected=\"selected\"")).toList();
+        assertEquals(1, selected.size());
+        assertTrue(selected.getFirst().group(1).contains("value=\"" + year + "\""));
+        assertTrue(html.contains("<button type=\"submit\">表示</button>"));
+        assertTrue(Pattern.compile("</form>\\s*<p id=\"season-note\">2021年以前の年度は未実装です。</p>").matcher(html).find());
     }
 
     private void assertOnlyReturn(String html, String label, String url) {

@@ -23,9 +23,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * 対象日の試合一覧や指定された試合の詳細情報を取得し、Thymeleafの画面に渡します。
  * 選手詳細画面にはプロフィールと元のチームや試合へ戻るための情報を渡します。
  * 順位表画面では指定年度を検証し、年度別の地区順位と年度の選択肢を渡します。
+ * ポストシーズン画面では対応年度を検証し、詳細画面との往復で選択年度を保持します。
  *
  * 【作成日】2026-10-21
- * 【最終更新日】2026-11-30
+ * 【最終更新日】2026-12-01
  *
  * @author masa
  * @version 1.0
@@ -33,7 +34,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 @Controller
 public class MlbController {
 
-    private static final int POSTSEASON_SEASON = 2025;
+    private static final int DEFAULT_POSTSEASON_SEASON = 2025;
 
     // MLB試合情報の取得を担当するServiceを保持します。
     private final MlbGameService mlbGameService;
@@ -303,19 +304,37 @@ public class MlbController {
     }
 
     /**
-     * 2025年のポストシーズン一覧を画面へ渡します。
+     * 指定された対応年度のポストシーズン一覧と年度の選択肢を画面へ渡します。
      *
+     * @param season 指定年度。未指定の場合は2025年を使用
      * @param model 画面に渡すデータを保持するモデル
      * @return ポストシーズン一覧のビュー名
      */
     @GetMapping("/mlb/postseason")
-    public String postseason(Model model) {
-        // 固定年度を取得の成否にかかわらず画面へ渡します。
-        int season = POSTSEASON_SEASON;
-        model.addAttribute("season", season);
+    public String postseason(
+            @RequestParam(name = "season", required = false) String season,
+            Model model) {
+        // 対応年度の定義から選択肢を取得し、不正入力時も再選択できる初期値を設定します。
+        model.addAttribute("seasonOptions", MlbPostseasonRules.supportedSeasons());
+        model.addAttribute("season", DEFAULT_POSTSEASON_SEASON);
+        int selectedSeason;
+        try {
+            // 未指定だけを初期年度にし、空文字や範囲外の整数、未対応年度を拒否します。
+            selectedSeason = season == null ? DEFAULT_POSTSEASON_SEASON : Integer.parseInt(season);
+            if (!MlbPostseasonRules.supports(selectedSeason)) {
+                throw new NumberFormatException("未対応の年度です。");
+            }
+        } catch (NumberFormatException e) {
+            // 不正入力を有効年度に読み替えて取得せず、フォームと入力エラーを表示します。
+            model.addAttribute("errorMessage", "対応している年度を選択してください。");
+            return "mlb-postseason";
+        }
+
+        // 検証済みの年度を設定し、取得失敗時にも選択状態を保持します。
+        model.addAttribute("season", selectedSeason);
         try {
             // 表示順に整えたシリーズ一覧を取得し、空結果も正常として扱います。
-            model.addAttribute("series", mlbPostseasonService.getPostseasonSeries(season));
+            model.addAttribute("series", mlbPostseasonService.getPostseasonSeries(selectedSeason));
         } catch (IllegalStateException e) {
             // 取得失敗時も同じ画面にエラーメッセージと戻るリンクを表示します。
             model.addAttribute("errorMessage", "MLBポストシーズン情報の取得に失敗しました。");
@@ -329,7 +348,7 @@ public class MlbController {
         try {
             if (postseasonSeason != null) {
                 int year = Integer.parseInt(postseasonSeason);
-                if (year == POSTSEASON_SEASON) {
+                if (MlbPostseasonRules.supports(year)) {
                     validSeason = year;
                 }
             }

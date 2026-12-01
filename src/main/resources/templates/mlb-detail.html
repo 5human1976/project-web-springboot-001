@@ -463,7 +463,7 @@
         </section>
         <p th:if="${errorMessage != null}">gamePk：<span th:text="${gamePk}"></span></p>
         <p th:if="${errorMessage != null}" th:text="${errorMessage}"></p>
-        <a th:if="${postseasonReturn}" th:href="@{/mlb/postseason}">← ポストシーズン一覧へ戻る</a>
+        <a th:if="${postseasonReturn}" th:href="@{/mlb/postseason(season=${postseasonSeason})}">← ポストシーズン一覧へ戻る</a>
         <a th:if="${!postseasonReturn and targetDate != null}" th:href="@{/mlb(targetDate=${targetDate})}">← 試合一覧へ戻る</a>
         <a th:if="${!postseasonReturn and targetDate == null}" th:href="@{/mlb}">← 試合一覧へ戻る</a>
     </main>

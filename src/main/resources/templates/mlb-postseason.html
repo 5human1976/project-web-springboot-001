@@ -16,8 +16,17 @@
 <body>
 <main>
     <h1>MLB ポストシーズン</h1>
-    <p><span th:text="${season}"></span>年</p>
-    <p th:if="${errorMessage != null}" th:text="${errorMessage}"></p>
+    <form method="get" th:action="@{/mlb/postseason}">
+        <label for="season">対象年度</label>
+        <select id="season" name="season" aria-describedby="season-note">
+            <option th:each="year : ${seasonOptions}" th:value="${year}"
+                    th:selected="${year == season}" th:text="${year + '年'}"></option>
+        </select>
+        <button type="submit">表示</button>
+    </form>
+    <p id="season-note">2021年以前の年度は未実装です。</p>
+    <p th:if="${errorMessage != null}" th:text="${errorMessage}" role="alert"></p>
+    <p th:if="${series != null}"><span th:text="${season}"></span>年 ポストシーズン</p>
     <th:block th:if="${series != null}">
         <p th:if="${#lists.isEmpty(series)}">ポストシーズンの試合情報がありません。</p>
         <section class="postseason-series" th:each="matchup : ${series}">

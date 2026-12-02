@@ -5,9 +5,20 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MLB 選手詳細</title>
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
     <style>
-        .yearly-stats-section {
-            margin: 32px 0 24px;
+        .app-card + .app-card,
+        .app-main > [role="alert"] + .app-card {
+            margin-top: var(--app-space);
+        }
+
+        .app-card {
+            overflow-wrap: anywhere;
+        }
+
+        .app-main > a {
+            display: inline-block;
+            margin-top: var(--app-space);
         }
 
         .stats-description {
@@ -32,10 +43,12 @@
     </style>
 </head>
 
-<body>
-    <main>
+<body class="app-layout">
+    <header th:replace="~{fragments/header :: header}"></header>
+    <aside th:replace="~{fragments/sidebar :: sidebar(${teamId != null and from == 'standings' ? 'standings' : (gamePk != null and postseasonReturn ? 'postseason' : 'games')})}"></aside>
+    <main class="app-main" id="main-content" tabindex="0">
         <h1>MLB 選手詳細</h1>
-        <section th:if="${playerProfile != null}">
+        <section class="app-card" aria-label="選手プロフィール" th:if="${playerProfile != null}">
             <h2 th:text="${playerProfile.fullName}"></h2>
             <p><small>playerId: <span th:text="${playerProfile.playerId}"></span></small></p>
             <p>背番号：<span th:text="${playerProfile.primaryNumber}"></span></p>
@@ -50,91 +63,95 @@
             <p>MLBデビュー：<span th:text="${playerProfile.mlbDebutDate}"></span></p>
         </section>
         <p th:if="${errorMessage != null}" th:text="${errorMessage}" role="alert"></p>
-        <section class="yearly-stats-section">
-            <h2>年度別打撃成績</h2>
+        <section class="app-card" aria-labelledby="hitting-heading">
+            <h2 id="hitting-heading">年度別打撃成績</h2>
             <p th:if="${hittingErrorMessage != null}" th:text="${hittingErrorMessage}" role="alert"></p>
-            <div th:if="${hittingSeasons != null}">
+            <th:block th:if="${hittingSeasons != null}">
                 <p th:if="${#lists.isEmpty(hittingSeasons)}">年度別打撃成績がありません。</p>
-                <div th:if="${!#lists.isEmpty(hittingSeasons)}">
+                <th:block th:if="${!#lists.isEmpty(hittingSeasons)}">
                     <p class="stats-description">G=試合 / AB=打数 / H=安打 / HR=本塁打 / RBI=打点 / BB=四球 / SO=三振 / SB=盗塁 / AVG=打率 / OPS=出塁率＋長打率</p>
+                    <div class="app-table-scroll" tabindex="0" role="region" aria-label="年度別打撃成績">
+                        <table class="yearly-stats">
+                            <thead>
+                                <tr>
+                                    <th scope="col">年度</th>
+                                    <th scope="col">G</th>
+                                    <th scope="col">AB</th>
+                                    <th scope="col">H</th>
+                                    <th scope="col">HR</th>
+                                    <th scope="col">RBI</th>
+                                    <th scope="col">BB</th>
+                                    <th scope="col">SO</th>
+                                    <th scope="col">SB</th>
+                                    <th scope="col">AVG</th>
+                                    <th scope="col">OPS</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="season : ${hittingSeasons}">
+                                    <th scope="row" th:text="${season.season}"></th>
+                                    <td th:text="${season.gamesPlayed != null ? season.gamesPlayed : '-'}"></td>
+                                    <td th:text="${season.atBats != null ? season.atBats : '-'}"></td>
+                                    <td th:text="${season.hits != null ? season.hits : '-'}"></td>
+                                    <td th:text="${season.homeRuns != null ? season.homeRuns : '-'}"></td>
+                                    <td th:text="${season.rbi != null ? season.rbi : '-'}"></td>
+                                    <td th:text="${season.baseOnBalls != null ? season.baseOnBalls : '-'}"></td>
+                                    <td th:text="${season.strikeOuts != null ? season.strikeOuts : '-'}"></td>
+                                    <td th:text="${season.stolenBases != null ? season.stolenBases : '-'}"></td>
+                                    <td th:text="${season.avg}"></td>
+                                    <td th:text="${season.ops}"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </th:block>
+            </th:block>
+        </section>
+        <section class="app-card" aria-labelledby="pitching-heading"
+                 th:if="${pitchingErrorMessage != null or (pitchingSeasons != null and !#lists.isEmpty(pitchingSeasons))}">
+            <h2 id="pitching-heading">年度別投手成績</h2>
+            <p th:if="${pitchingErrorMessage != null}" th:text="${pitchingErrorMessage}" role="alert"></p>
+            <th:block th:if="${pitchingSeasons != null and !#lists.isEmpty(pitchingSeasons)}">
+                <p class="stats-description">G=登板 / GS=先発 / W=勝利 / L=敗戦 / SV=セーブ / ERA=防御率 / IP=投球回 / H=被安打 / ER=自責点 / BB=四球 / K=奪三振 / WHIP=1投球回あたりの走者数</p>
+                <div class="app-table-scroll" tabindex="0" role="region" aria-label="年度別投手成績">
                     <table class="yearly-stats">
                         <thead>
                             <tr>
                                 <th scope="col">年度</th>
                                 <th scope="col">G</th>
-                                <th scope="col">AB</th>
+                                <th scope="col">GS</th>
+                                <th scope="col">W</th>
+                                <th scope="col">L</th>
+                                <th scope="col">SV</th>
+                                <th scope="col">ERA</th>
+                                <th scope="col">IP</th>
                                 <th scope="col">H</th>
-                                <th scope="col">HR</th>
-                                <th scope="col">RBI</th>
+                                <th scope="col">ER</th>
                                 <th scope="col">BB</th>
-                                <th scope="col">SO</th>
-                                <th scope="col">SB</th>
-                                <th scope="col">AVG</th>
-                                <th scope="col">OPS</th>
+                                <th scope="col">K</th>
+                                <th scope="col">WHIP</th>
                             </tr>
                         </thead>
                         <tbody>
-                            <tr th:each="season : ${hittingSeasons}">
+                            <tr th:each="season : ${pitchingSeasons}">
                                 <th scope="row" th:text="${season.season}"></th>
                                 <td th:text="${season.gamesPlayed != null ? season.gamesPlayed : '-'}"></td>
-                                <td th:text="${season.atBats != null ? season.atBats : '-'}"></td>
+                                <td th:text="${season.gamesStarted != null ? season.gamesStarted : '-'}"></td>
+                                <td th:text="${season.wins != null ? season.wins : '-'}"></td>
+                                <td th:text="${season.losses != null ? season.losses : '-'}"></td>
+                                <td th:text="${season.saves != null ? season.saves : '-'}"></td>
+                                <td th:text="${season.era}"></td>
+                                <td th:text="${season.inningsPitched}"></td>
                                 <td th:text="${season.hits != null ? season.hits : '-'}"></td>
-                                <td th:text="${season.homeRuns != null ? season.homeRuns : '-'}"></td>
-                                <td th:text="${season.rbi != null ? season.rbi : '-'}"></td>
+                                <td th:text="${season.earnedRuns != null ? season.earnedRuns : '-'}"></td>
                                 <td th:text="${season.baseOnBalls != null ? season.baseOnBalls : '-'}"></td>
                                 <td th:text="${season.strikeOuts != null ? season.strikeOuts : '-'}"></td>
-                                <td th:text="${season.stolenBases != null ? season.stolenBases : '-'}"></td>
-                                <td th:text="${season.avg}"></td>
-                                <td th:text="${season.ops}"></td>
+                                <td th:text="${season.whip}"></td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
-            </div>
-        </section>
-        <section class="yearly-stats-section"
-                 th:if="${pitchingErrorMessage != null or (pitchingSeasons != null and !#lists.isEmpty(pitchingSeasons))}">
-            <h2>年度別投手成績</h2>
-            <p th:if="${pitchingErrorMessage != null}" th:text="${pitchingErrorMessage}" role="alert"></p>
-            <div th:if="${pitchingSeasons != null and !#lists.isEmpty(pitchingSeasons)}">
-                <p class="stats-description">G=登板 / GS=先発 / W=勝利 / L=敗戦 / SV=セーブ / ERA=防御率 / IP=投球回 / H=被安打 / ER=自責点 / BB=四球 / K=奪三振 / WHIP=1投球回あたりの走者数</p>
-                <table class="yearly-stats">
-                    <thead>
-                        <tr>
-                            <th scope="col">年度</th>
-                            <th scope="col">G</th>
-                            <th scope="col">GS</th>
-                            <th scope="col">W</th>
-                            <th scope="col">L</th>
-                            <th scope="col">SV</th>
-                            <th scope="col">ERA</th>
-                            <th scope="col">IP</th>
-                            <th scope="col">H</th>
-                            <th scope="col">ER</th>
-                            <th scope="col">BB</th>
-                            <th scope="col">K</th>
-                            <th scope="col">WHIP</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="season : ${pitchingSeasons}">
-                            <th scope="row" th:text="${season.season}"></th>
-                            <td th:text="${season.gamesPlayed != null ? season.gamesPlayed : '-'}"></td>
-                            <td th:text="${season.gamesStarted != null ? season.gamesStarted : '-'}"></td>
-                            <td th:text="${season.wins != null ? season.wins : '-'}"></td>
-                            <td th:text="${season.losses != null ? season.losses : '-'}"></td>
-                            <td th:text="${season.saves != null ? season.saves : '-'}"></td>
-                            <td th:text="${season.era}"></td>
-                            <td th:text="${season.inningsPitched}"></td>
-                            <td th:text="${season.hits != null ? season.hits : '-'}"></td>
-                            <td th:text="${season.earnedRuns != null ? season.earnedRuns : '-'}"></td>
-                            <td th:text="${season.baseOnBalls != null ? season.baseOnBalls : '-'}"></td>
-                            <td th:text="${season.strikeOuts != null ? season.strikeOuts : '-'}"></td>
-                            <td th:text="${season.whip}"></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+            </th:block>
         </section>
 
         <a th:if="${teamId != null}"

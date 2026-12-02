@@ -4,10 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MLB レギュラーシーズン順位表</title>
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
     <style>
-        .league { margin: 32px 0 40px; }
-        .division { margin-bottom: 24px; }
-        .table-scroll { overflow-x: auto; }
+        .app-card + .app-card { margin-top: 24px; }
+        .division + .division { margin-top: 24px; }
+        .app-main > a { display: inline-block; margin-top: 24px; }
         table { border-collapse: collapse; }
         th, td {
             border: 1px solid #ccc;
@@ -19,9 +20,12 @@
         .team-name { text-align: left; }
     </style>
 </head>
-<body>
-<main>
+<body class="app-layout">
+<header th:replace="~{fragments/header :: header}"></header>
+<aside th:replace="~{fragments/sidebar :: sidebar('standings')}"></aside>
+<main class="app-main" id="main-content" tabindex="0">
     <h1>MLB レギュラーシーズン順位表</h1>
+    <section class="app-card" aria-label="年度選択">
     <form method="get" th:action="@{/mlb/standings}">
         <label for="season">年度：</label>
         <select id="season" name="season">
@@ -33,14 +37,17 @@
     </form>
     <p><span th:text="${season}"></span>年シーズン</p>
     <p th:if="${errorMessage != null}" th:text="${errorMessage}" role="alert"></p>
+    </section>
     <th:block th:if="${divisions != null}">
         <p th:if="${#lists.isEmpty(divisions)}">順位情報がありません。</p>
-        <section class="league" th:each="leagueId : ${ {103, 104} }">
+        <section class="app-card league" th:each="leagueId : ${ {103, 104} }">
             <h2 th:text="${leagueId == 103 ? 'アメリカンリーグ' : 'ナショナルリーグ'}"></h2>
             <section class="division" th:each="division : ${divisions}" th:if="${division.leagueId == leagueId}">
                 <h3 th:text="${division.divisionName}"></h3>
                 <p th:if="${#lists.isEmpty(division.teams)}">この地区の順位情報がありません。</p>
-                <div class="table-scroll" th:unless="${#lists.isEmpty(division.teams)}">
+                <div class="app-table-scroll" tabindex="0" role="region"
+                     th:aria-label="${division.divisionName + 'の順位表'}"
+                     th:unless="${#lists.isEmpty(division.teams)}">
                     <table>
                         <thead>
                             <tr>

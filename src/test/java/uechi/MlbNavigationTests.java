@@ -412,4 +412,136 @@ class MlbNavigationTests {
         assertEquals(List.of("/mlb/standings"), links(rendered, "/mlb/standings"));
         assertEquals(List.of("/mlb/postseason"), links(rendered, "/mlb/postseason"));
     }
+
+    @ParameterizedTest
+    @ValueSource(ints = {2025, 2024})
+    void standingsLayoutPreservesYearDivisionsAndRoundTrip(int year) throws Exception {
+        // AL・NLの全6地区を用意し、表示順と既存の6列・数値・詳細URLを確認します。
+        String[] names = {"ア・リーグ 東地区", "ア・リーグ 中地区", "ア・リーグ 西地区",
+                "ナ・リーグ 東地区", "ナ・リーグ 中地区", "ナ・リーグ 西地区"};
+        var divisions = new java.util.ArrayList<MlbStandingDivision>();
+        for (int index = 0; index < names.length; index++) {
+            divisions.add(new MlbStandingDivision(index < 3 ? 103 : 104, 201 + index, names[index],
+                    List.of(new MlbStandingTeam(index == 0 ? 119 : 1000 + index,
+                            "Team " + index, 1, 94, 68, ".580", "-"))));
+        }
+        when(standings.getStandings(year)).thenReturn(divisions);
+        String rendered = html(page(year == 2025 ? "/mlb/standings" : "/mlb/standings?season=" + year));
+        assertStandingsLayout(rendered);
+        assertStandingsYear(rendered, year);
+        assertEquals(2, Pattern.compile("class=\"app-card league\"").matcher(rendered).results().count());
+        assertTrue(rendered.indexOf("アメリカンリーグ</h2>") < rendered.indexOf("ナショナルリーグ</h2>"));
+        assertEquals(36, Pattern.compile("<th scope=\"col\"").matcher(rendered).results().count());
+        assertEquals(6, Pattern.compile("class=\"app-table-scroll\" tabindex=\"0\" role=\"region\"")
+                .matcher(rendered).results().count());
+        int previous = -1;
+        for (String name : names) {
+            int current = rendered.indexOf("<h3>" + name + "</h3>");
+            assertTrue(current > previous);
+            previous = current;
+            assertTrue(rendered.contains("aria-label=\"" + name + "の順位表\""));
+        }
+        assertTrue(rendered.contains(">94</td>"));
+        assertTrue(rendered.contains(">68</td>"));
+        assertTrue(rendered.contains(">.580</td>"));
+        assertTrue(rendered.contains(">-</td>"));
+
+        // 描画済みのチームURLから選手まで往復し、元の順位表年度を保持することを確認します。
+        String teamLink = links(rendered, "/mlb/team/").getFirst();
+        assertEquals("/mlb/team/119?season=" + year + "&from=standings", teamLink);
+        String team = html(page(teamLink));
+        String player = html(page(links(team, "/mlb/player/").getFirst()));
+        String backToTeam = links(player, "/mlb/team/").getFirst();
+        assertOnlyReturn(player, "← チーム詳細へ戻る", backToTeam);
+        assertOnlyReturn(html(page(backToTeam)), "← 順位表へ戻る", "/mlb/standings?season=" + year);
+        assertOnlyReturn(rendered, "← 試合一覧へ戻る", "/mlb");
+        verify(standings).getStandings(year);
+    }
+
+    @Test
+    void emptyStandingsKeepsSharedLayoutAndYearCard() throws Exception {
+        // 順位情報が0件でも共通部品と年度選択を表示し、空の表を生成しないことを確認します。
+        when(standings.getStandings(2025)).thenReturn(List.of());
+        String rendered = html(page("/mlb/standings"));
+        assertStandingsLayout(rendered);
+        assertStandingsYear(rendered, 2025);
+        assertTrue(rendered.contains("順位情報がありません。"));
+        assertFalse(rendered.contains("<table"));
+    }
+
+    @Test
+    void emptyDivisionKeepsLeagueCardsAndMessage() throws Exception {
+        // 地区内が0件でも地区名とメッセージを表示し、リーグカードを維持します。
+        when(standings.getStandings(2025)).thenReturn(List.of(
+                new MlbStandingDivision(103, 201, "ア・リーグ 東地区", List.of())));
+        String rendered = html(page("/mlb/standings"));
+        assertStandingsLayout(rendered);
+        assertTrue(rendered.contains("この地区の順位情報がありません。"));
+        assertEquals(2, Pattern.compile("class=\"app-card league\"").matcher(rendered).results().count());
+        assertFalse(rendered.contains("<table"));
+    }
+
+    @Test
+    void failedStandingsKeepsLayoutAndSelectedYear() throws Exception {
+        // API取得失敗時も年度選択カードと選択年度、既存のalertを維持します。
+        when(standings.getStandings(2024)).thenThrow(new IllegalStateException());
+        String rendered = html(page("/mlb/standings?season=2024"));
+        assertStandingsLayout(rendered);
+        assertStandingsYear(rendered, 2024);
+        assertTrue(rendered.contains("role=\"alert\">MLBレギュラーシーズン順位情報の取得に失敗しました。"));
+        assertFalse(rendered.contains("<table"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1999", "9999", "abc", "2147483648"})
+    void invalidStandingsYearKeepsLayoutAndAllowsReselection(String value) throws Exception {
+        // 不正な年度ではServiceを呼ばず、共通レイアウト内のフォームから再選択できます。
+        String rendered = html(page("/mlb/standings?season=" + value));
+        assertStandingsLayout(rendered);
+        assertTrue(rendered.contains("role=\"alert\">年度は2000年から"));
+        assertFalse(rendered.contains("<table"));
+        verifyNoInteractions(standings);
+
+        // 有効な年度へ再選択した後だけ順位情報を取得し、エラーが消えることを確認します。
+        when(standings.getStandings(2024)).thenReturn(List.of());
+        String reselected = html(page("/mlb/standings?season=2024"));
+        assertStandingsLayout(reselected);
+        assertStandingsYear(reselected, 2024);
+        assertFalse(reselected.contains("role=\"alert\""));
+        verify(standings).getStandings(2024);
+    }
+
+    private void assertStandingsLayout(String rendered) {
+        // 順位表でも共通部品とニュース3行が展開され、選択メニューが1つだけになることを確認します。
+        assertTrue(rendered.contains("<body class=\"app-layout\">"));
+        assertTrue(rendered.contains("<link rel=\"stylesheet\" href=\"/css/layout.css\">"));
+        assertTrue(rendered.contains("<header class=\"app-header\">"));
+        assertTrue(rendered.contains(">MLB DATA HUB</span>"));
+        assertTrue(rendered.contains(">BASEBALL INFORMATION</span>"));
+        assertEquals(3, Pattern.compile("class=\"app-header-news\"").matcher(rendered).results().count());
+        assertTrue(rendered.contains("<aside class=\"app-sidebar\">"));
+        assertTrue(rendered.contains("<main class=\"app-main\" id=\"main-content\" tabindex=\"0\">"));
+        assertEquals(1, Pattern.compile("aria-current=\"page\"").matcher(rendered).results().count());
+        assertEquals(1, Pattern.compile("class=\"app-nav-link is-active\"").matcher(rendered).results().count());
+        assertTrue(Pattern.compile("<a class=\"app-nav-link is-active\" href=\"/mlb/standings\"\\s+aria-current=\"page\">")
+                .matcher(rendered).find());
+        assertTrue(rendered.contains("<section class=\"app-card\" aria-label=\"年度選択\">"));
+        assertTrue(rendered.contains("<form method=\"get\" action=\"/mlb/standings\">"));
+        assertTrue(rendered.contains("<select id=\"season\" name=\"season\">"));
+        assertTrue(rendered.contains("<button type=\"submit\">表示</button>"));
+        assertTrue(links(rendered, "/mlb").contains("/mlb"));
+        assertEquals(List.of("/mlb/postseason"), links(rendered, "/mlb/postseason"));
+    }
+
+    private void assertStandingsYear(String rendered, int year) {
+        // 日本時間の現在年から2000年までを降順に表示し、指定年度だけが選択されることを確認します。
+        int currentYear = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Tokyo")).getYear();
+        var options = Pattern.compile("<option([^>]*)>([^<]*)</option>").matcher(rendered).results().toList();
+        assertEquals(java.util.stream.IntStream.iterate(currentYear, value -> value >= 2000, value -> value - 1)
+                .mapToObj(String::valueOf).toList(), options.stream().map(option -> option.group(2)).toList());
+        var selected = options.stream().filter(option -> option.group(1).contains("selected=\"selected\"")).toList();
+        assertEquals(1, selected.size());
+        assertTrue(selected.getFirst().group(1).contains("value=\"" + year + "\""));
+        assertTrue(rendered.contains("<span>" + year + "</span>年シーズン"));
+    }
 }

@@ -12,6 +12,7 @@ import java.util.regex.Pattern;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -60,6 +61,7 @@ class MlbNavigationTests {
                 List.of(new MlbInningScore(1, 1, 2)), 1, 0, 2, 0, "W", "L", "S", lineup, lineup));
         when(teams.getTeamRoster(anyLong(), anyInt()))
                 .thenReturn(List.of(new MlbTeamRosterPlayer(10L, "Batter", "1", "OF")));
+        when(teams.getTeamProfile(119)).thenReturn(new MlbTeamProfile(119, "Dodgers", "LAD", "NL", "West", "Park"));
 
         // 一覧の試合IDから実際の詳細リンクを生成するためのシリーズを用意します。
         var game = new MlbPostseasonGame(813024, 1, "2025-10-01T01:00:00Z",
@@ -229,7 +231,14 @@ class MlbNavigationTests {
         String detail = html(page("/mlb/game/813024?targetDate=2025-10-01"));
         for (String prefix : List.of("/mlb/player/", "/mlb/team/")) {
             String destination = links(detail, prefix).getFirst();
-            String back = links(html(page(destination)), "/mlb/game/").getFirst();
+            String destinationHtml = html(page(destination));
+            if (prefix.equals("/mlb/team/")) {
+                // 対象日の年を初期年度に使い、ロスターから選手を経由しても対象日を保持します。
+                assertTrue(destinationHtml.contains("value=\"2025\" step=\"1\" required"));
+                String rosterPlayer = html(page(links(destinationHtml, "/mlb/player/").getFirst()));
+                destinationHtml = html(page(links(rosterPlayer, "/mlb/team/").getFirst()));
+            }
+            String back = links(destinationHtml, "/mlb/game/").getFirst();
             assertOnlyReturn(html(page(back)), "← 試合一覧へ戻る", "/mlb?targetDate=2025-10-01");
         }
         assertOnlyReturn(html(page("/mlb/game/813024")), "← 試合一覧へ戻る", "/mlb");
@@ -296,6 +305,13 @@ class MlbNavigationTests {
             String back = links(html(result), "/mlb/game/").getFirst();
             assertNavigation(back, year);
             assertOnlyReturn(html(result), "← 試合詳細へ戻る", back);
+            if (path.startsWith("/mlb/team/")) {
+                // 両方の取得に失敗しても各エラーを表示し、空のロスター表は作成しません。
+                String rendered = html(result);
+                assertTrue(rendered.contains("role=\"alert\">チーム基本情報の取得に失敗しました。"));
+                assertTrue(rendered.contains("role=\"alert\">年度別選手一覧の取得に失敗しました。"));
+                assertFalse(rendered.contains("class=\"app-table-scroll\""));
+            }
         }
         String player = html(page("/mlb/player/10?teamId=119&season=2024&from=postseason&postseasonSeason=" + year + "&gamePk=813024"));
         String back = links(player, "/mlb/team/").getFirst();
@@ -320,8 +336,129 @@ class MlbNavigationTests {
         // 既存の詳細・往復・エラーテストでも、遷移元に対応する共通レイアウトを確認します。
         if ("mlb-detail".equals(result.getModelAndView().getViewName())) {
             assertGameDetailLayout(result);
+        } else if ("mlb-team".equals(result.getModelAndView().getViewName())) {
+            assertTeamLayout(result);
         }
         return result;
+    }
+
+    private void assertTeamLayout(MvcResult result) throws Exception {
+        // 成功・失敗とも共通部品を展開し、既存の戻り先に対応するメニューを選択します。
+        String rendered = html(result);
+        var model = result.getModelAndView().getModel();
+        String selectedUrl = "/mlb";
+        if ("standings".equals(model.get("from"))) {
+            selectedUrl = "/mlb/standings";
+        } else if (model.get("gamePk") != null && Boolean.TRUE.equals(model.get("postseasonReturn"))) {
+            selectedUrl = "/mlb/postseason";
+        }
+        assertTrue(rendered.contains("<body class=\"app-layout\">"));
+        assertTrue(rendered.contains("href=\"/css/layout.css\""));
+        assertTrue(rendered.contains("<header class=\"app-header\">"));
+        assertTrue(rendered.contains("MLB DATA HUB"));
+        assertTrue(rendered.contains("BASEBALL INFORMATION"));
+        assertEquals(3, Pattern.compile("class=\"app-header-news\"").matcher(rendered).results().count());
+        assertTrue(rendered.contains("<main class=\"app-main\" id=\"main-content\" tabindex=\"0\">"));
+        String sidebar = Pattern.compile("<aside class=\"app-sidebar\">.*?</aside>", Pattern.DOTALL)
+                .matcher(rendered).results().findFirst().orElseThrow().group();
+        assertEquals(List.of("/mlb", "/mlb/standings", "/mlb/postseason"), links(sidebar, "/mlb"));
+        assertEquals(1, Pattern.compile("aria-current=\"page\"").matcher(rendered).results().count());
+        assertEquals(1, Pattern.compile("class=\"app-nav-link is-active\"").matcher(rendered).results().count());
+        assertTrue(Pattern.compile("class=\"app-nav-link is-active\" href=\"" + selectedUrl
+                + "\"\\s+aria-current=\"page\"").matcher(sidebar).find());
+
+        // プロフィールの有無によらずロスターカードと年度フォームを表示します。
+        assertEquals(model.get("teamProfile") != null, rendered.contains("aria-label=\"チーム基本情報\""));
+        assertTrue(rendered.contains("<section class=\"app-card\" aria-labelledby=\"roster-heading\">"));
+        assertTrue(rendered.contains("<form method=\"get\" action=\"/mlb/team/" + model.get("teamId") + "\">"));
+        assertTrue(Pattern.compile("type=\"number\" id=\"season\" name=\"season\" min=\"1876\"\\s+max=\""
+                + currentTeamYear() + "\"").matcher(rendered).find());
+        assertTrue(rendered.contains("step=\"1\" required"));
+        assertTrue(rendered.contains("<button type=\"submit\">表示</button>"));
+    }
+
+    private int currentTeamYear() {
+        // 年度フォームが採用する日本時間の現在年を取得します。
+        return java.time.LocalDate.now(java.time.ZoneId.of("Asia/Tokyo")).getYear();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "?from=postseason&postseasonSeason=2024"})
+    void teamWithoutGameShowsRosterAndReturnsViaPlayerToGameList(String query) throws Exception {
+        // 直接アクセスと試合IDなしのポストシーズン指定で、無効な選手IDは名前だけを表示します。
+        int year = currentTeamYear();
+        when(teams.getTeamRoster(119, year)).thenReturn(List.of(
+                new MlbTeamRosterPlayer(10L, "Batter", "1", "OF"),
+                new MlbTeamRosterPlayer(null, "Unknown ID", "-", "-"),
+                new MlbTeamRosterPlayer(0L, "Zero ID", "-", "-"),
+                new MlbTeamRosterPlayer(-1L, "Negative ID", "-", "-")));
+        String team = html(page("/mlb/team/119" + query));
+        assertTrue(team.contains("value=\"" + year + "\" step=\"1\" required"));
+        assertEquals(2, Pattern.compile("<section class=\"app-card\"").matcher(team).results().count());
+        assertTrue(team.contains("<h2>Dodgers</h2>"));
+        assertTrue(team.contains("<dt>チームID</dt><dd>119</dd>"));
+        assertTrue(team.contains("<dt>略称</dt><dd>LAD</dd>"));
+        assertTrue(team.contains("<dt>リーグ</dt><dd>NL</dd>"));
+        assertTrue(team.contains("<dt>地区</dt><dd>West</dd>"));
+        assertTrue(team.contains("<dt>本拠地</dt><dd>Park</dd>"));
+        assertTrue(team.contains("class=\"app-table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"年度別選手一覧\""));
+        assertTrue(team.contains("<table class=\"yearly-stats\">"));
+        assertEquals(List.of("背番号", "選手名", "ポジション"), Pattern.compile("<th scope=\"col\">([^<]+)</th>")
+                .matcher(team).results().map(column -> column.group(1)).toList());
+        for (String name : List.of("Unknown ID", "Zero ID", "Negative ID")) {
+            assertTrue(team.contains("<span>" + name + "</span>"));
+        }
+        var playerLinks = links(team, "/mlb/player/");
+        assertEquals(1, playerLinks.size());
+        assertTrue(playerLinks.getFirst().startsWith("/mlb/player/10?teamId=119&season=" + year + "&"));
+        String player = html(page(playerLinks.getFirst()));
+        String backToTeam = links(player, "/mlb/team/").getFirst();
+        assertOnlyReturn(player, "← チーム詳細へ戻る", backToTeam);
+        assertOnlyReturn(html(page(backToTeam)), "← 試合一覧へ戻る", "/mlb");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true,false", "false,true"})
+    void teamShowsIndependentProfileAndRosterFailures(boolean profileFails, boolean rosterFails) throws Exception {
+        // 片方のAPIが失敗しても、もう片方の結果と年度フォームを描画します。
+        if (profileFails) {
+            when(teams.getTeamProfile(119)).thenThrow(new IllegalStateException());
+        }
+        if (rosterFails) {
+            when(teams.getTeamRoster(119, 2024)).thenThrow(new IllegalStateException());
+        }
+        String rendered = html(page("/mlb/team/119?season=2024&from=standings"));
+        assertEquals(profileFails, rendered.contains("role=\"alert\">チーム基本情報の取得に失敗しました。"));
+        assertEquals(rosterFails, rendered.contains("role=\"alert\">年度別選手一覧の取得に失敗しました。"));
+        assertEquals(!rosterFails, rendered.contains("class=\"app-table-scroll\""));
+        assertTrue(rendered.contains("value=\"2024\" step=\"1\" required"));
+        assertOnlyReturn(rendered, "← 順位表へ戻る", "/mlb/standings?season=2024");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1875", "abc"})
+    void invalidTeamRosterYearKeepsProfileAndSkipsRoster(String season) throws Exception {
+        // 不正年度ではプロフィールだけを取得し、年度エラーと再入力フォームを表示します。
+        String rendered = html(page("/mlb/team/119?season=" + season));
+        verify(teams).getTeamProfile(119);
+        verify(teams, never()).getTeamRoster(anyLong(), anyInt());
+        assertTrue(rendered.contains("<h2>Dodgers</h2>"));
+        assertTrue(rendered.contains("role=\"alert\">年度は1876年から"));
+        assertFalse(rendered.contains("class=\"app-table-scroll\""));
+        assertOnlyReturn(rendered, "← 試合一覧へ戻る", "/mlb");
+    }
+
+    @Test
+    void emptyRosterKeepsBothCardsAndUsesTheChangedStandingsYear() throws Exception {
+        // 順位表経由で年度を変更し、空のロスターを表示した場合も変更後の年度へ戻します。
+        when(teams.getTeamRoster(119, 2023)).thenReturn(List.of());
+        String rendered = html(page("/mlb/team/119?season=2023&from=standings"));
+        assertTrue(rendered.contains("指定年度の選手情報がありません。"));
+        assertTrue(rendered.contains("value=\"2023\" step=\"1\" required"));
+        assertTrue(rendered.contains("name=\"from\" value=\"standings\""));
+        assertFalse(rendered.contains("<table"));
+        assertFalse(rendered.contains("class=\"app-table-scroll\""));
+        assertOnlyReturn(rendered, "← 順位表へ戻る", "/mlb/standings?season=2023");
     }
 
     private void assertGameDetailLayout(MvcResult result) throws Exception {

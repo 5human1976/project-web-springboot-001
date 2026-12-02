@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.MvcResult;
  * ポストシーズン連携と既存の通常試合・順位表の画面遷移の回帰確認に使用します。
  *
  * 【作成日】2026-11-30
- * 【最終更新日】2026-12-02
+ * 【最終更新日】2026-12-03
  *
  * @author masa
  * @version 1.0
@@ -316,7 +316,134 @@ class MlbNavigationTests {
 
     private MvcResult page(String url) throws Exception {
         // 実際のSpring MVCとThymeleafで要求を処理し、正常なHTML応答を取得します。
-        return mvc.perform(get(url)).andExpect(status().isOk()).andReturn();
+        MvcResult result = mvc.perform(get(url)).andExpect(status().isOk()).andReturn();
+        // 既存の詳細・往復・エラーテストでも、遷移元に対応する共通レイアウトを確認します。
+        if ("mlb-detail".equals(result.getModelAndView().getViewName())) {
+            assertGameDetailLayout(result);
+        }
+        return result;
+    }
+
+    private void assertGameDetailLayout(MvcResult result) throws Exception {
+        // 共通部品とニュース3行を展開し、Controllerの判定に応じたメニューを1つだけ選択します。
+        String rendered = html(result);
+        boolean postseasonReturn = Boolean.TRUE.equals(result.getModelAndView().getModel().get("postseasonReturn"));
+        String selectedUrl = postseasonReturn ? "/mlb/postseason" : "/mlb";
+        assertTrue(rendered.contains("<body class=\"app-layout\">"));
+        assertTrue(rendered.contains("<link rel=\"stylesheet\" href=\"/css/layout.css\">"));
+        assertTrue(rendered.contains("<header class=\"app-header\">"));
+        assertTrue(rendered.contains(">MLB DATA HUB</span>"));
+        assertTrue(rendered.contains(">BASEBALL INFORMATION</span>"));
+        assertEquals(3, Pattern.compile("class=\"app-header-news\"").matcher(rendered).results().count());
+        assertTrue(rendered.contains("<aside class=\"app-sidebar\">"));
+        assertTrue(rendered.contains("<main class=\"app-main\" id=\"main-content\" tabindex=\"0\">"));
+        assertEquals(1, Pattern.compile("aria-current=\"page\"").matcher(rendered).results().count());
+        assertEquals(1, Pattern.compile("class=\"app-nav-link is-active\"").matcher(rendered).results().count());
+        assertTrue(Pattern.compile("<a class=\"app-nav-link is-active\" href=\"" + selectedUrl
+                + "\"\\s+aria-current=\"page\">").matcher(rendered).find());
+        assertEquals(List.of("/mlb/standings"), links(rendered, "/mlb/standings"));
+        assertTrue(links(rendered, "/mlb/postseason").contains("/mlb/postseason"));
+
+        // 詳細がないときはカードと表へアクセスせず、取得できたときだけ3カードを表示します。
+        int expectedCards = result.getModelAndView().getModel().get("gameDetail") == null ? 0 : 3;
+        assertEquals(expectedCards, Pattern.compile("<section class=\"app-card\"").matcher(rendered).results().count());
+        if (expectedCards == 0) {
+            assertFalse(rendered.contains("<table"));
+            assertFalse(rendered.contains("class=\"app-table-scroll\""));
+        } else {
+            assertTrue(rendered.contains("aria-label=\"試合情報\""));
+            assertTrue(rendered.contains("aria-label=\"ビジターチーム成績\""));
+            assertTrue(rendered.contains("aria-label=\"ホームチーム成績\""));
+            assertTrue(rendered.indexOf("aria-label=\"試合情報\"") < rendered.indexOf("<h2>出場選手</h2>"));
+            assertTrue(rendered.indexOf("<h2>出場選手</h2>") < rendered.indexOf("aria-label=\"ビジターチーム成績\""));
+            assertTrue(rendered.indexOf("aria-label=\"ビジターチーム成績\"") < rendered.indexOf("aria-label=\"ホームチーム成績\""));
+        }
+    }
+
+    private MlbTeamPlayers completeLineup(long baseId, String prefix, int stat) {
+        // 両チームを識別できる選手IDと成績を使い、野手・投手の全区分を用意します。
+        return new MlbTeamPlayers(
+                List.of(new MlbBatter(baseId, 1, prefix + " Starter", false, 0, stat, 1, 0, 0, 0)),
+                List.of(new MlbBatter(baseId + 1, 1, prefix + " Substitute", true, 1, 1, null, null, null, null)),
+                new MlbPitcher(baseId + 2, prefix + " Starting Pitcher", stat + ".0", 1, 0, 0, 0, 1),
+                List.of(new MlbPitcher(baseId + 3, prefix + " Relief Pitcher", "1.0", 0, 0, 0, 0, stat)),
+                new MlbPitcher(baseId + 4, prefix + " Final Pitcher", "0.2", null, null, null, null, null));
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {9, 12})
+    void gameDetailKeepsAllElevenTablesAndVariableInnings(int inningCount) throws Exception {
+        // 通常回と延長戦のイニングを動的に用意し、0点と欠損、投手結果、両チームの成績を描画します。
+        var innings = java.util.stream.IntStream.rangeClosed(1, inningCount)
+                .mapToObj(number -> new MlbInningScore(number, number == inningCount ? null : 0, 1)).toList();
+        when(games.getGameDetail(813024)).thenReturn(new MlbGameDetail(813024,
+                "2026-08-20 10:00:00", 113L, "Away Team", 0, 119L, "Home Team", 1, "Final", "Park",
+                innings, null, 0, 1, null, "Winner", "Loser", "Save",
+                completeLineup(100, "Away", 2), completeLineup(200, "Home", 3)));
+        String rendered = html(page("/mlb/game/813024?targetDate=2026-08-20"));
+        var regions = Pattern.compile("<div class=\"app-table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"([^\"]+)\"[^>]*>(.*?)</div>",
+                Pattern.DOTALL).matcher(rendered).results().toList();
+        assertEquals(11, regions.size());
+        assertEquals(11, Pattern.compile("<table(?:\\s|>)").matcher(rendered).results().count());
+        assertEquals(List.of("スコアボード", "ビジター先発野手成績", "ビジター途中出場野手成績", "ビジター先発投手成績",
+                "ビジター中継ぎ投手成績", "ビジター最終登板投手成績", "ホーム先発野手成績", "ホーム途中出場野手成績",
+                "ホーム先発投手成績", "ホーム中継ぎ投手成績", "ホーム最終登板投手成績"),
+                regions.stream().map(region -> region.group(1)).toList());
+        long[] expectedPlayers = {100, 101, 102, 103, 104, 200, 201, 202, 203, 204};
+        for (int index = 0; index < regions.size(); index++) {
+            String table = regions.get(index).group(2);
+            assertEquals(1, Pattern.compile("<table(?:\\s|>)").matcher(table).results().count());
+            if (index > 0) {
+                assertTrue(table.contains("href=\"/mlb/player/" + expectedPlayers[index - 1] + "?"));
+            }
+        }
+        assertEquals(inningCount + 4, Pattern.compile("<th scope=\"col\"").matcher(regions.getFirst().group(2)).results().count());
+        assertTrue(regions.getFirst().group(2).contains(">" + inningCount + "</th>"));
+        assertTrue(regions.getFirst().group(2).contains(">0</td>"));
+        assertTrue(regions.getFirst().group(2).contains(">-</td>"));
+        assertTrue(regions.get(1).group(2).contains(">2</td>"));
+        assertTrue(regions.get(6).group(2).contains(">3</td>"));
+        assertTrue(regions.get(3).group(2).contains(">2.0</td>"));
+        assertTrue(regions.get(8).group(2).contains(">3.0</td>"));
+        assertTrue(rendered.contains("勝利投手：<span>Winner</span>"));
+        assertTrue(rendered.contains("敗戦投手：<span>Loser</span>"));
+        assertTrue(rendered.contains("セーブ：<span>Save</span>"));
+        assertTrue(rendered.contains("開始日時：<span>2026-08-20 10:00:00</span> JST"));
+        assertEquals(6, links(rendered, "/mlb/team/").size());
+        assertEquals(10, links(rendered, "/mlb/player/").size());
+        assertOnlyReturn(rendered, "← 試合一覧へ戻る", "/mlb?targetDate=2026-08-20");
+    }
+
+    @Test
+    void emptyGameDetailDoesNotCreateEmptyScrollRegionsOrTeamLinks() throws Exception {
+        // 未開始試合と欠損ID・得点を再現し、カード内の空表示と通常テキストを維持します。
+        var empty = new MlbTeamPlayers(List.of(), List.of(), null, List.of(), null);
+        when(games.getGameDetail(813024)).thenReturn(new MlbGameDetail(813024,
+                "2026-08-20 10:00:00", null, "Away Team", null, null, "Home Team", null,
+                "Preview", "-", List.of(), null, null, null, null, "-", "-", "-", empty, empty));
+        String rendered = html(page("/mlb/game/813024"));
+        assertTrue(rendered.contains("イニング別スコアはまだありません。"));
+        assertTrue(rendered.contains("<span>Away Team</span>"));
+        assertTrue(rendered.contains("<span>Home Team</span>"));
+        assertTrue(rendered.contains("class=\"score\">-</span>"));
+        assertTrue(rendered.contains("<p>-</p>"));
+        assertFalse(rendered.contains("<table"));
+        assertFalse(rendered.contains("class=\"app-table-scroll\""));
+        assertTrue(links(rendered, "/mlb/team/").isEmpty());
+        assertTrue(links(rendered, "/mlb/player/").isEmpty());
+        assertOnlyReturn(rendered, "← 試合一覧へ戻る", "/mlb");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "?targetDate=2026-08-20", "?from=postseason&postseasonSeason=abc",
+            "?from=postseason&postseasonSeason=2021"})
+    void failedGameDetailKeepsDefaultMenuAndSafeReturn(String query) throws Exception {
+        // 通常経路と不正年度で取得に失敗しても、共通部品と試合ID・エラー・戻るリンクを表示します。
+        when(games.getGameDetail(813024)).thenThrow(new IllegalStateException());
+        String rendered = html(page("/mlb/game/813024" + query));
+        assertTrue(rendered.contains("gamePk：<span>813024</span>"));
+        assertTrue(rendered.contains("role=\"alert\">MLB試合詳細情報の取得に失敗しました。"));
+        assertOnlyReturn(rendered, "← 試合一覧へ戻る", query.contains("targetDate") ? "/mlb?targetDate=2026-08-20" : "/mlb");
     }
 
     private String html(MvcResult result) throws Exception {

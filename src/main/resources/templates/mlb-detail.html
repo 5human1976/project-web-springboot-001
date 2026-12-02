@@ -5,13 +5,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MLB 試合詳細</title>
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
     <style>
-        body {
-            font-family: sans-serif;
-            color: #222;
-            background-color: #fff;
-            margin: 24px;
-        }
+        .app-card + .app-card { margin-top: 24px; }
+        .app-main > h2 { margin: 24px 0; }
+        .app-main > a { display: inline-block; margin-top: 24px; }
+        .app-table-scroll th, .app-table-scroll td { white-space: nowrap; }
+        .team-score > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 
         .status {
             display: inline-block;
@@ -34,6 +34,7 @@
         }
 
         .score {
+            flex-shrink: 0;
             font-size: 1.75rem;
             font-weight: bold;
         }
@@ -71,10 +72,13 @@
     </style>
 </head>
 
-<body>
-    <main>
+<body class="app-layout">
+    <header th:replace="~{fragments/header :: header}"></header>
+    <aside th:replace="~{fragments/sidebar :: sidebar(${postseasonReturn ? 'postseason' : 'games'})}"></aside>
+    <main class="app-main" id="main-content" tabindex="0">
         <h1>MLB 試合詳細</h1>
-        <section th:if="${gameDetail != null}">
+        <th:block th:if="${gameDetail != null}">
+            <section class="app-card" aria-label="試合情報">
             <p>gamePk：<span th:text="${gameDetail.gamePk}"></span></p>
             <p class="status" th:text="${gameDetail.status}"></p>
             <div class="matchup">
@@ -102,51 +106,54 @@
             <p>球場：<span th:text="${gameDetail.venue}"></span></p>
             <h2>スコアボード</h2>
             <p th:if="${#lists.isEmpty(gameDetail.innings)}">イニング別スコアはまだありません。</p>
-            <table th:if="${!#lists.isEmpty(gameDetail.innings)}">
-                <thead>
-                    <tr>
-                        <th scope="col" class="team-name">チーム名</th>
-                        <th scope="col" th:each="inning : ${gameDetail.innings}" th:text="${inning.inning}"></th>
-                        <th scope="col" class="total">R</th>
-                        <th scope="col" class="total">H</th>
-                        <th scope="col" class="total">E</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <tr>
-                        <th scope="row" class="team-name">
-                            <a th:if="${gameDetail.awayTeamId != null}"
-                               th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.awayTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
-                               th:text="${gameDetail.awayTeam}"></a>
-                            <span th:if="${gameDetail.awayTeamId == null}" th:text="${gameDetail.awayTeam}"></span>
-                        </th>
-                        <td th:each="inning : ${gameDetail.innings}"
-                            th:text="${inning.awayRuns != null ? inning.awayRuns : '-'}"></td>
-                        <td class="total" th:text="${gameDetail.awayScore != null ? gameDetail.awayScore : '-'}"></td>
-                        <td class="total" th:text="${gameDetail.awayHits != null ? gameDetail.awayHits : '-'}"></td>
-                        <td class="total" th:text="${gameDetail.awayErrors != null ? gameDetail.awayErrors : '-'}"></td>
-                    </tr>
-                    <tr>
-                        <th scope="row" class="team-name">
-                            <a th:if="${gameDetail.homeTeamId != null}"
-                               th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.homeTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
-                               th:text="${gameDetail.homeTeam}"></a>
-                            <span th:if="${gameDetail.homeTeamId == null}" th:text="${gameDetail.homeTeam}"></span>
-                        </th>
-                        <td th:each="inning : ${gameDetail.innings}"
-                            th:text="${inning.homeRuns != null ? inning.homeRuns : '-'}"></td>
-                        <td class="total" th:text="${gameDetail.homeScore != null ? gameDetail.homeScore : '-'}"></td>
-                        <td class="total" th:text="${gameDetail.homeHits != null ? gameDetail.homeHits : '-'}"></td>
-                        <td class="total" th:text="${gameDetail.homeErrors != null ? gameDetail.homeErrors : '-'}"></td>
-                    </tr>
-                </tbody>
-            </table>
+            <div class="app-table-scroll" tabindex="0" role="region" aria-label="スコアボード" th:if="${!#lists.isEmpty(gameDetail.innings)}">
+                <table>
+                    <thead>
+                        <tr>
+                            <th scope="col" class="team-name">チーム名</th>
+                            <th scope="col" th:each="inning : ${gameDetail.innings}" th:text="${inning.inning}"></th>
+                            <th scope="col" class="total">R</th>
+                            <th scope="col" class="total">H</th>
+                            <th scope="col" class="total">E</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <th scope="row" class="team-name">
+                                <a th:if="${gameDetail.awayTeamId != null}"
+                                   th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.awayTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
+                                   th:text="${gameDetail.awayTeam}"></a>
+                                <span th:if="${gameDetail.awayTeamId == null}" th:text="${gameDetail.awayTeam}"></span>
+                            </th>
+                            <td th:each="inning : ${gameDetail.innings}"
+                                th:text="${inning.awayRuns != null ? inning.awayRuns : '-'}"></td>
+                            <td class="total" th:text="${gameDetail.awayScore != null ? gameDetail.awayScore : '-'}"></td>
+                            <td class="total" th:text="${gameDetail.awayHits != null ? gameDetail.awayHits : '-'}"></td>
+                            <td class="total" th:text="${gameDetail.awayErrors != null ? gameDetail.awayErrors : '-'}"></td>
+                        </tr>
+                        <tr>
+                            <th scope="row" class="team-name">
+                                <a th:if="${gameDetail.homeTeamId != null}"
+                                   th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.homeTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
+                                   th:text="${gameDetail.homeTeam}"></a>
+                                <span th:if="${gameDetail.homeTeamId == null}" th:text="${gameDetail.homeTeam}"></span>
+                            </th>
+                            <td th:each="inning : ${gameDetail.innings}"
+                                th:text="${inning.homeRuns != null ? inning.homeRuns : '-'}"></td>
+                            <td class="total" th:text="${gameDetail.homeScore != null ? gameDetail.homeScore : '-'}"></td>
+                            <td class="total" th:text="${gameDetail.homeHits != null ? gameDetail.homeHits : '-'}"></td>
+                            <td class="total" th:text="${gameDetail.homeErrors != null ? gameDetail.homeErrors : '-'}"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
             <h2>投手結果</h2>
             <p>勝利投手：<span th:text="${gameDetail.winningPitcher}"></span></p>
             <p>敗戦投手：<span th:text="${gameDetail.losingPitcher}"></span></p>
             <p>セーブ：<span th:text="${gameDetail.savePitcher}"></span></p>
+            </section>
             <h2>出場選手</h2>
-            <section>
+            <section class="app-card" aria-label="ビジターチーム成績">
                 <h3>
                     <a th:if="${gameDetail.awayTeamId != null}"
                        th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.awayTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
@@ -155,40 +162,11 @@
                 </h3>
                 <h4>野手</h4>
                 <p>AB=打数 / H=安打 / HR=本塁打 / BB=四球 / SB=盗塁</p>
-                <table class="batting-stats" th:if="${!#lists.isEmpty(gameDetail.awayPlayers.startingBatters)}">
-                    <thead>
-                        <tr>
-                            <th scope="col">打順</th>
-                            <th scope="col" class="team-name">選手</th>
-                            <th scope="col">AB</th>
-                            <th scope="col">H</th>
-                            <th scope="col">HR</th>
-                            <th scope="col">BB</th>
-                            <th scope="col">SB</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="batter : ${gameDetail.awayPlayers.startingBatters}">
-                            <td th:text="${batter.battingSlot + '番'}"></td>
-                            <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
-                                   th:text="${batter.playerName}"></a>
-                            </th>
-                            <td th:text="${batter.atBats != null ? batter.atBats : '-'}"></td>
-                            <td th:text="${batter.hits != null ? batter.hits : '-'}"></td>
-                            <td th:text="${batter.homeRuns != null ? batter.homeRuns : '-'}"></td>
-                            <td th:text="${batter.baseOnBalls != null ? batter.baseOnBalls : '-'}"></td>
-                            <td th:text="${batter.stolenBases != null ? batter.stolenBases : '-'}"></td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p th:if="${#lists.isEmpty(gameDetail.awayPlayers.startingBatters)}">-</p>
-                <div th:if="${!#lists.isEmpty(gameDetail.awayPlayers.substituteBatters)}">
-                    <h5>途中出場</h5>
+                <div class="app-table-scroll" tabindex="0" role="region" aria-label="ビジター先発野手成績" th:if="${!#lists.isEmpty(gameDetail.awayPlayers.startingBatters)}">
                     <table class="batting-stats">
                         <thead>
                             <tr>
-                                <th scope="col">打順枠</th>
+                                <th scope="col">打順</th>
                                 <th scope="col" class="team-name">選手</th>
                                 <th scope="col">AB</th>
                                 <th scope="col">H</th>
@@ -198,8 +176,8 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr th:each="batter : ${gameDetail.awayPlayers.substituteBatters}">
-                                <td th:text="${batter.battingSlot + '番枠'}"></td>
+                            <tr th:each="batter : ${gameDetail.awayPlayers.startingBatters}">
+                                <td th:text="${batter.battingSlot + '番'}"></td>
                                 <th scope="row" class="team-name">
                                     <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                        th:text="${batter.playerName}"></a>
@@ -213,97 +191,136 @@
                         </tbody>
                     </table>
                 </div>
+                <p th:if="${#lists.isEmpty(gameDetail.awayPlayers.startingBatters)}">-</p>
+                <div th:if="${!#lists.isEmpty(gameDetail.awayPlayers.substituteBatters)}">
+                    <h5>途中出場</h5>
+                    <div class="app-table-scroll" tabindex="0" role="region" aria-label="ビジター途中出場野手成績">
+                        <table class="batting-stats">
+                            <thead>
+                                <tr>
+                                    <th scope="col">打順枠</th>
+                                    <th scope="col" class="team-name">選手</th>
+                                    <th scope="col">AB</th>
+                                    <th scope="col">H</th>
+                                    <th scope="col">HR</th>
+                                    <th scope="col">BB</th>
+                                    <th scope="col">SB</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="batter : ${gameDetail.awayPlayers.substituteBatters}">
+                                    <td th:text="${batter.battingSlot + '番枠'}"></td>
+                                    <th scope="row" class="team-name">
+                                        <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
+                                           th:text="${batter.playerName}"></a>
+                                    </th>
+                                    <td th:text="${batter.atBats != null ? batter.atBats : '-'}"></td>
+                                    <td th:text="${batter.hits != null ? batter.hits : '-'}"></td>
+                                    <td th:text="${batter.homeRuns != null ? batter.homeRuns : '-'}"></td>
+                                    <td th:text="${batter.baseOnBalls != null ? batter.baseOnBalls : '-'}"></td>
+                                    <td th:text="${batter.stolenBases != null ? batter.stolenBases : '-'}"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
                 <h4>投手</h4>
                 <p>IP=投球回 / H=被安打 / R=失点 / ER=自責点 / BB=四球 / K=奪三振</p>
                 <h5>先発</h5>
-                <table class="pitching-stats" th:if="${gameDetail.awayPlayers.startingPitcher != null}" th:with="pitcher=${gameDetail.awayPlayers.startingPitcher}">
-                    <thead>
-                        <tr>
-                            <th scope="col" class="team-name">選手</th>
-                            <th scope="col">IP</th>
-                            <th scope="col">H</th>
-                            <th scope="col">R</th>
-                            <th scope="col">ER</th>
-                            <th scope="col">BB</th>
-                            <th scope="col">K</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
-                                   th:text="${pitcher.playerName}"></a>
-                            </th>
-                            <td th:text="${pitcher.inningsPitched}"></td>
-                            <td th:text="${pitcher.hits != null ? pitcher.hits : '-'}"></td>
-                            <td th:text="${pitcher.runs != null ? pitcher.runs : '-'}"></td>
-                            <td th:text="${pitcher.earnedRuns != null ? pitcher.earnedRuns : '-'}"></td>
-                            <td th:text="${pitcher.baseOnBalls != null ? pitcher.baseOnBalls : '-'}"></td>
-                            <td th:text="${pitcher.strikeOuts != null ? pitcher.strikeOuts : '-'}"></td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="app-table-scroll" tabindex="0" role="region" aria-label="ビジター先発投手成績" th:if="${gameDetail.awayPlayers.startingPitcher != null}">
+                    <table class="pitching-stats" th:with="pitcher=${gameDetail.awayPlayers.startingPitcher}">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="team-name">選手</th>
+                                <th scope="col">IP</th>
+                                <th scope="col">H</th>
+                                <th scope="col">R</th>
+                                <th scope="col">ER</th>
+                                <th scope="col">BB</th>
+                                <th scope="col">K</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row" class="team-name">
+                                    <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
+                                       th:text="${pitcher.playerName}"></a>
+                                </th>
+                                <td th:text="${pitcher.inningsPitched}"></td>
+                                <td th:text="${pitcher.hits != null ? pitcher.hits : '-'}"></td>
+                                <td th:text="${pitcher.runs != null ? pitcher.runs : '-'}"></td>
+                                <td th:text="${pitcher.earnedRuns != null ? pitcher.earnedRuns : '-'}"></td>
+                                <td th:text="${pitcher.baseOnBalls != null ? pitcher.baseOnBalls : '-'}"></td>
+                                <td th:text="${pitcher.strikeOuts != null ? pitcher.strikeOuts : '-'}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
                 <p th:if="${gameDetail.awayPlayers.startingPitcher == null}">-</p>
                 <h5>中継ぎ</h5>
-                <table class="pitching-stats" th:if="${!#lists.isEmpty(gameDetail.awayPlayers.reliefPitchers)}">
-                    <thead>
-                        <tr>
-                            <th scope="col" class="team-name">選手</th>
-                            <th scope="col">IP</th>
-                            <th scope="col">H</th>
-                            <th scope="col">R</th>
-                            <th scope="col">ER</th>
-                            <th scope="col">BB</th>
-                            <th scope="col">K</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="pitcher : ${gameDetail.awayPlayers.reliefPitchers}">
-                            <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
-                                   th:text="${pitcher.playerName}"></a>
-                            </th>
-                            <td th:text="${pitcher.inningsPitched}"></td>
-                            <td th:text="${pitcher.hits != null ? pitcher.hits : '-'}"></td>
-                            <td th:text="${pitcher.runs != null ? pitcher.runs : '-'}"></td>
-                            <td th:text="${pitcher.earnedRuns != null ? pitcher.earnedRuns : '-'}"></td>
-                            <td th:text="${pitcher.baseOnBalls != null ? pitcher.baseOnBalls : '-'}"></td>
-                            <td th:text="${pitcher.strikeOuts != null ? pitcher.strikeOuts : '-'}"></td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="app-table-scroll" tabindex="0" role="region" aria-label="ビジター中継ぎ投手成績" th:if="${!#lists.isEmpty(gameDetail.awayPlayers.reliefPitchers)}">
+                    <table class="pitching-stats">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="team-name">選手</th>
+                                <th scope="col">IP</th>
+                                <th scope="col">H</th>
+                                <th scope="col">R</th>
+                                <th scope="col">ER</th>
+                                <th scope="col">BB</th>
+                                <th scope="col">K</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="pitcher : ${gameDetail.awayPlayers.reliefPitchers}">
+                                <th scope="row" class="team-name">
+                                    <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
+                                       th:text="${pitcher.playerName}"></a>
+                                </th>
+                                <td th:text="${pitcher.inningsPitched}"></td>
+                                <td th:text="${pitcher.hits != null ? pitcher.hits : '-'}"></td>
+                                <td th:text="${pitcher.runs != null ? pitcher.runs : '-'}"></td>
+                                <td th:text="${pitcher.earnedRuns != null ? pitcher.earnedRuns : '-'}"></td>
+                                <td th:text="${pitcher.baseOnBalls != null ? pitcher.baseOnBalls : '-'}"></td>
+                                <td th:text="${pitcher.strikeOuts != null ? pitcher.strikeOuts : '-'}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
                 <p th:if="${#lists.isEmpty(gameDetail.awayPlayers.reliefPitchers)}">-</p>
                 <h5>抑え（最終登板）</h5>
-                <table class="pitching-stats" th:if="${gameDetail.awayPlayers.finalPitcher != null}" th:with="pitcher=${gameDetail.awayPlayers.finalPitcher}">
-                    <thead>
-                        <tr>
-                            <th scope="col" class="team-name">選手</th>
-                            <th scope="col">IP</th>
-                            <th scope="col">H</th>
-                            <th scope="col">R</th>
-                            <th scope="col">ER</th>
-                            <th scope="col">BB</th>
-                            <th scope="col">K</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
-                                   th:text="${pitcher.playerName}"></a>
-                            </th>
-                            <td th:text="${pitcher.inningsPitched}"></td>
-                            <td th:text="${pitcher.hits != null ? pitcher.hits : '-'}"></td>
-                            <td th:text="${pitcher.runs != null ? pitcher.runs : '-'}"></td>
-                            <td th:text="${pitcher.earnedRuns != null ? pitcher.earnedRuns : '-'}"></td>
-                            <td th:text="${pitcher.baseOnBalls != null ? pitcher.baseOnBalls : '-'}"></td>
-                            <td th:text="${pitcher.strikeOuts != null ? pitcher.strikeOuts : '-'}"></td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="app-table-scroll" tabindex="0" role="region" aria-label="ビジター最終登板投手成績" th:if="${gameDetail.awayPlayers.finalPitcher != null}">
+                    <table class="pitching-stats" th:with="pitcher=${gameDetail.awayPlayers.finalPitcher}">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="team-name">選手</th>
+                                <th scope="col">IP</th>
+                                <th scope="col">H</th>
+                                <th scope="col">R</th>
+                                <th scope="col">ER</th>
+                                <th scope="col">BB</th>
+                                <th scope="col">K</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row" class="team-name">
+                                    <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
+                                       th:text="${pitcher.playerName}"></a>
+                                </th>
+                                <td th:text="${pitcher.inningsPitched}"></td>
+                                <td th:text="${pitcher.hits != null ? pitcher.hits : '-'}"></td>
+                                <td th:text="${pitcher.runs != null ? pitcher.runs : '-'}"></td>
+                                <td th:text="${pitcher.earnedRuns != null ? pitcher.earnedRuns : '-'}"></td>
+                                <td th:text="${pitcher.baseOnBalls != null ? pitcher.baseOnBalls : '-'}"></td>
+                                <td th:text="${pitcher.strikeOuts != null ? pitcher.strikeOuts : '-'}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
                 <p th:if="${gameDetail.awayPlayers.finalPitcher == null}">-</p>
             </section>
-            <section>
+            <section class="app-card" aria-label="ホームチーム成績">
                 <h3>
                     <a th:if="${gameDetail.homeTeamId != null}"
                        th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.homeTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
@@ -312,40 +329,11 @@
                 </h3>
                 <h4>野手</h4>
                 <p>AB=打数 / H=安打 / HR=本塁打 / BB=四球 / SB=盗塁</p>
-                <table class="batting-stats" th:if="${!#lists.isEmpty(gameDetail.homePlayers.startingBatters)}">
-                    <thead>
-                        <tr>
-                            <th scope="col">打順</th>
-                            <th scope="col" class="team-name">選手</th>
-                            <th scope="col">AB</th>
-                            <th scope="col">H</th>
-                            <th scope="col">HR</th>
-                            <th scope="col">BB</th>
-                            <th scope="col">SB</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="batter : ${gameDetail.homePlayers.startingBatters}">
-                            <td th:text="${batter.battingSlot + '番'}"></td>
-                            <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
-                                   th:text="${batter.playerName}"></a>
-                            </th>
-                            <td th:text="${batter.atBats != null ? batter.atBats : '-'}"></td>
-                            <td th:text="${batter.hits != null ? batter.hits : '-'}"></td>
-                            <td th:text="${batter.homeRuns != null ? batter.homeRuns : '-'}"></td>
-                            <td th:text="${batter.baseOnBalls != null ? batter.baseOnBalls : '-'}"></td>
-                            <td th:text="${batter.stolenBases != null ? batter.stolenBases : '-'}"></td>
-                        </tr>
-                    </tbody>
-                </table>
-                <p th:if="${#lists.isEmpty(gameDetail.homePlayers.startingBatters)}">-</p>
-                <div th:if="${!#lists.isEmpty(gameDetail.homePlayers.substituteBatters)}">
-                    <h5>途中出場</h5>
+                <div class="app-table-scroll" tabindex="0" role="region" aria-label="ホーム先発野手成績" th:if="${!#lists.isEmpty(gameDetail.homePlayers.startingBatters)}">
                     <table class="batting-stats">
                         <thead>
                             <tr>
-                                <th scope="col">打順枠</th>
+                                <th scope="col">打順</th>
                                 <th scope="col" class="team-name">選手</th>
                                 <th scope="col">AB</th>
                                 <th scope="col">H</th>
@@ -355,8 +343,8 @@
                             </tr>
                         </thead>
                         <tbody>
-                            <tr th:each="batter : ${gameDetail.homePlayers.substituteBatters}">
-                                <td th:text="${batter.battingSlot + '番枠'}"></td>
+                            <tr th:each="batter : ${gameDetail.homePlayers.startingBatters}">
+                                <td th:text="${batter.battingSlot + '番'}"></td>
                                 <th scope="row" class="team-name">
                                     <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                        th:text="${batter.playerName}"></a>
@@ -370,99 +358,138 @@
                         </tbody>
                     </table>
                 </div>
+                <p th:if="${#lists.isEmpty(gameDetail.homePlayers.startingBatters)}">-</p>
+                <div th:if="${!#lists.isEmpty(gameDetail.homePlayers.substituteBatters)}">
+                    <h5>途中出場</h5>
+                    <div class="app-table-scroll" tabindex="0" role="region" aria-label="ホーム途中出場野手成績">
+                        <table class="batting-stats">
+                            <thead>
+                                <tr>
+                                    <th scope="col">打順枠</th>
+                                    <th scope="col" class="team-name">選手</th>
+                                    <th scope="col">AB</th>
+                                    <th scope="col">H</th>
+                                    <th scope="col">HR</th>
+                                    <th scope="col">BB</th>
+                                    <th scope="col">SB</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="batter : ${gameDetail.homePlayers.substituteBatters}">
+                                    <td th:text="${batter.battingSlot + '番枠'}"></td>
+                                    <th scope="row" class="team-name">
+                                        <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
+                                           th:text="${batter.playerName}"></a>
+                                    </th>
+                                    <td th:text="${batter.atBats != null ? batter.atBats : '-'}"></td>
+                                    <td th:text="${batter.hits != null ? batter.hits : '-'}"></td>
+                                    <td th:text="${batter.homeRuns != null ? batter.homeRuns : '-'}"></td>
+                                    <td th:text="${batter.baseOnBalls != null ? batter.baseOnBalls : '-'}"></td>
+                                    <td th:text="${batter.stolenBases != null ? batter.stolenBases : '-'}"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
                 <h4>投手</h4>
                 <p>IP=投球回 / H=被安打 / R=失点 / ER=自責点 / BB=四球 / K=奪三振</p>
                 <h5>先発</h5>
-                <table class="pitching-stats" th:if="${gameDetail.homePlayers.startingPitcher != null}" th:with="pitcher=${gameDetail.homePlayers.startingPitcher}">
-                    <thead>
-                        <tr>
-                            <th scope="col" class="team-name">選手</th>
-                            <th scope="col">IP</th>
-                            <th scope="col">H</th>
-                            <th scope="col">R</th>
-                            <th scope="col">ER</th>
-                            <th scope="col">BB</th>
-                            <th scope="col">K</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
-                                   th:text="${pitcher.playerName}"></a>
-                            </th>
-                            <td th:text="${pitcher.inningsPitched}"></td>
-                            <td th:text="${pitcher.hits != null ? pitcher.hits : '-'}"></td>
-                            <td th:text="${pitcher.runs != null ? pitcher.runs : '-'}"></td>
-                            <td th:text="${pitcher.earnedRuns != null ? pitcher.earnedRuns : '-'}"></td>
-                            <td th:text="${pitcher.baseOnBalls != null ? pitcher.baseOnBalls : '-'}"></td>
-                            <td th:text="${pitcher.strikeOuts != null ? pitcher.strikeOuts : '-'}"></td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="app-table-scroll" tabindex="0" role="region" aria-label="ホーム先発投手成績" th:if="${gameDetail.homePlayers.startingPitcher != null}">
+                    <table class="pitching-stats" th:with="pitcher=${gameDetail.homePlayers.startingPitcher}">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="team-name">選手</th>
+                                <th scope="col">IP</th>
+                                <th scope="col">H</th>
+                                <th scope="col">R</th>
+                                <th scope="col">ER</th>
+                                <th scope="col">BB</th>
+                                <th scope="col">K</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row" class="team-name">
+                                    <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
+                                       th:text="${pitcher.playerName}"></a>
+                                </th>
+                                <td th:text="${pitcher.inningsPitched}"></td>
+                                <td th:text="${pitcher.hits != null ? pitcher.hits : '-'}"></td>
+                                <td th:text="${pitcher.runs != null ? pitcher.runs : '-'}"></td>
+                                <td th:text="${pitcher.earnedRuns != null ? pitcher.earnedRuns : '-'}"></td>
+                                <td th:text="${pitcher.baseOnBalls != null ? pitcher.baseOnBalls : '-'}"></td>
+                                <td th:text="${pitcher.strikeOuts != null ? pitcher.strikeOuts : '-'}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
                 <p th:if="${gameDetail.homePlayers.startingPitcher == null}">-</p>
                 <h5>中継ぎ</h5>
-                <table class="pitching-stats" th:if="${!#lists.isEmpty(gameDetail.homePlayers.reliefPitchers)}">
-                    <thead>
-                        <tr>
-                            <th scope="col" class="team-name">選手</th>
-                            <th scope="col">IP</th>
-                            <th scope="col">H</th>
-                            <th scope="col">R</th>
-                            <th scope="col">ER</th>
-                            <th scope="col">BB</th>
-                            <th scope="col">K</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr th:each="pitcher : ${gameDetail.homePlayers.reliefPitchers}">
-                            <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
-                                   th:text="${pitcher.playerName}"></a>
-                            </th>
-                            <td th:text="${pitcher.inningsPitched}"></td>
-                            <td th:text="${pitcher.hits != null ? pitcher.hits : '-'}"></td>
-                            <td th:text="${pitcher.runs != null ? pitcher.runs : '-'}"></td>
-                            <td th:text="${pitcher.earnedRuns != null ? pitcher.earnedRuns : '-'}"></td>
-                            <td th:text="${pitcher.baseOnBalls != null ? pitcher.baseOnBalls : '-'}"></td>
-                            <td th:text="${pitcher.strikeOuts != null ? pitcher.strikeOuts : '-'}"></td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="app-table-scroll" tabindex="0" role="region" aria-label="ホーム中継ぎ投手成績" th:if="${!#lists.isEmpty(gameDetail.homePlayers.reliefPitchers)}">
+                    <table class="pitching-stats">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="team-name">選手</th>
+                                <th scope="col">IP</th>
+                                <th scope="col">H</th>
+                                <th scope="col">R</th>
+                                <th scope="col">ER</th>
+                                <th scope="col">BB</th>
+                                <th scope="col">K</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr th:each="pitcher : ${gameDetail.homePlayers.reliefPitchers}">
+                                <th scope="row" class="team-name">
+                                    <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
+                                       th:text="${pitcher.playerName}"></a>
+                                </th>
+                                <td th:text="${pitcher.inningsPitched}"></td>
+                                <td th:text="${pitcher.hits != null ? pitcher.hits : '-'}"></td>
+                                <td th:text="${pitcher.runs != null ? pitcher.runs : '-'}"></td>
+                                <td th:text="${pitcher.earnedRuns != null ? pitcher.earnedRuns : '-'}"></td>
+                                <td th:text="${pitcher.baseOnBalls != null ? pitcher.baseOnBalls : '-'}"></td>
+                                <td th:text="${pitcher.strikeOuts != null ? pitcher.strikeOuts : '-'}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
                 <p th:if="${#lists.isEmpty(gameDetail.homePlayers.reliefPitchers)}">-</p>
                 <h5>抑え（最終登板）</h5>
-                <table class="pitching-stats" th:if="${gameDetail.homePlayers.finalPitcher != null}" th:with="pitcher=${gameDetail.homePlayers.finalPitcher}">
-                    <thead>
-                        <tr>
-                            <th scope="col" class="team-name">選手</th>
-                            <th scope="col">IP</th>
-                            <th scope="col">H</th>
-                            <th scope="col">R</th>
-                            <th scope="col">ER</th>
-                            <th scope="col">BB</th>
-                            <th scope="col">K</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <th scope="row" class="team-name">
-                                <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
-                                   th:text="${pitcher.playerName}"></a>
-                            </th>
-                            <td th:text="${pitcher.inningsPitched}"></td>
-                            <td th:text="${pitcher.hits != null ? pitcher.hits : '-'}"></td>
-                            <td th:text="${pitcher.runs != null ? pitcher.runs : '-'}"></td>
-                            <td th:text="${pitcher.earnedRuns != null ? pitcher.earnedRuns : '-'}"></td>
-                            <td th:text="${pitcher.baseOnBalls != null ? pitcher.baseOnBalls : '-'}"></td>
-                            <td th:text="${pitcher.strikeOuts != null ? pitcher.strikeOuts : '-'}"></td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="app-table-scroll" tabindex="0" role="region" aria-label="ホーム最終登板投手成績" th:if="${gameDetail.homePlayers.finalPitcher != null}">
+                    <table class="pitching-stats" th:with="pitcher=${gameDetail.homePlayers.finalPitcher}">
+                        <thead>
+                            <tr>
+                                <th scope="col" class="team-name">選手</th>
+                                <th scope="col">IP</th>
+                                <th scope="col">H</th>
+                                <th scope="col">R</th>
+                                <th scope="col">ER</th>
+                                <th scope="col">BB</th>
+                                <th scope="col">K</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <th scope="row" class="team-name">
+                                    <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
+                                       th:text="${pitcher.playerName}"></a>
+                                </th>
+                                <td th:text="${pitcher.inningsPitched}"></td>
+                                <td th:text="${pitcher.hits != null ? pitcher.hits : '-'}"></td>
+                                <td th:text="${pitcher.runs != null ? pitcher.runs : '-'}"></td>
+                                <td th:text="${pitcher.earnedRuns != null ? pitcher.earnedRuns : '-'}"></td>
+                                <td th:text="${pitcher.baseOnBalls != null ? pitcher.baseOnBalls : '-'}"></td>
+                                <td th:text="${pitcher.strikeOuts != null ? pitcher.strikeOuts : '-'}"></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
                 <p th:if="${gameDetail.homePlayers.finalPitcher == null}">-</p>
             </section>
-        </section>
+        </th:block>
         <p th:if="${errorMessage != null}">gamePk：<span th:text="${gamePk}"></span></p>
-        <p th:if="${errorMessage != null}" th:text="${errorMessage}"></p>
+        <p th:if="${errorMessage != null}" th:text="${errorMessage}" role="alert"></p>
         <a th:if="${postseasonReturn}" th:href="@{/mlb/postseason(season=${postseasonSeason})}">← ポストシーズン一覧へ戻る</a>
         <a th:if="${!postseasonReturn and targetDate != null}" th:href="@{/mlb(targetDate=${targetDate})}">← 試合一覧へ戻る</a>
         <a th:if="${!postseasonReturn and targetDate == null}" th:href="@{/mlb}">← 試合一覧へ戻る</a>

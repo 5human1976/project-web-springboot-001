@@ -4,32 +4,37 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>MLB ポストシーズン</title>
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
     <style>
-        section { margin: 32px 0; }
-        .table-scroll { overflow-x: auto; }
+        .app-card + .app-card { margin-top: 24px; }
+        .app-main > a { display: inline-block; margin-top: 24px; }
         table { border-collapse: collapse; }
         th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: center; white-space: nowrap; }
         thead th { background-color: #f5f5f5; }
         .team-name { text-align: left; }
     </style>
 </head>
-<body>
-<main>
+<body class="app-layout">
+<header th:replace="~{fragments/header :: header}"></header>
+<aside th:replace="~{fragments/sidebar :: sidebar('postseason')}"></aside>
+<main class="app-main" id="main-content" tabindex="0">
     <h1>MLB ポストシーズン</h1>
-    <form method="get" th:action="@{/mlb/postseason}">
-        <label for="season">対象年度</label>
-        <select id="season" name="season" aria-describedby="season-note">
-            <option th:each="year : ${seasonOptions}" th:value="${year}"
-                    th:selected="${year == season}" th:text="${year + '年'}"></option>
-        </select>
-        <button type="submit">表示</button>
-    </form>
-    <p id="season-note">2021年以前の年度は未実装です。</p>
-    <p th:if="${errorMessage != null}" th:text="${errorMessage}" role="alert"></p>
-    <p th:if="${series != null}"><span th:text="${season}"></span>年 ポストシーズン</p>
+    <section class="app-card" aria-label="年度選択">
+        <form method="get" th:action="@{/mlb/postseason}">
+            <label for="season">対象年度</label>
+            <select id="season" name="season" aria-describedby="season-note">
+                <option th:each="year : ${seasonOptions}" th:value="${year}"
+                        th:selected="${year == season}" th:text="${year + '年'}"></option>
+            </select>
+            <button type="submit">表示</button>
+        </form>
+        <p id="season-note">2021年以前の年度は未実装です。</p>
+        <p th:if="${errorMessage != null}" th:text="${errorMessage}" role="alert"></p>
+        <p th:if="${series != null}"><span th:text="${season}"></span>年 ポストシーズン</p>
+    </section>
     <th:block th:if="${series != null}">
         <p th:if="${#lists.isEmpty(series)}">ポストシーズンの試合情報がありません。</p>
-        <section class="postseason-series" th:each="matchup : ${series}">
+        <section class="app-card postseason-series" th:each="matchup : ${series}">
             <h2 th:switch="${matchup.leagueCode}">
                 <span th:case="'AL'">アメリカンリーグ</span>
                 <span th:case="'NL'">ナショナルリーグ</span>
@@ -44,7 +49,9 @@
             <p th:if="${matchup.resultsUncertain}">確認済みの勝数です。未終了・情報不足・矛盾があるため、シリーズ勝者は未確定です。</p>
             <p class="series-winner">シリーズ勝者：<span th:text="${matchup.winnerConfirmed ? matchup.winnerTeamName : '未確定'}"></span></p>
             <p th:if="${#lists.isEmpty(matchup.games)}">このシリーズの試合情報がありません。</p>
-            <div class="table-scroll" th:unless="${#lists.isEmpty(matchup.games)}">
+            <div class="app-table-scroll" tabindex="0" role="region"
+                 th:aria-label="${matchup.seriesDescription + '：' + matchup.team1Name + ' VS ' + matchup.team2Name + 'の試合一覧'}"
+                 th:unless="${#lists.isEmpty(matchup.games)}">
                 <table>
                     <thead>
                     <tr><th scope="col">第何戦</th><th scope="col">日本日時（JST）</th>

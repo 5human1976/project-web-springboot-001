@@ -7,22 +7,13 @@
     <title>MLB 選手詳細</title>
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <style>
-        .app-card + .app-card,
-        .app-main > [role="alert"] + .app-card {
-            margin-top: var(--app-space);
-        }
-
-        .app-card {
-            overflow-wrap: anywhere;
-        }
-
         .app-main > a {
             display: inline-block;
             margin-top: var(--app-space);
         }
 
         .stats-description {
-            margin-bottom: 16px;
+            margin-bottom: var(--app-space-md);
         }
 
         table.yearly-stats {

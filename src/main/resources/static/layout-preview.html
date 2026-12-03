@@ -7,17 +7,32 @@
     <link rel="stylesheet" href="/css/layout.css">
     <style>
         /* 確認用コンテンツの装飾です。共通CSSには含めません。 */
-        .preview-intro { margin-bottom: 24px; }
-        .preview-eyebrow { margin: 0 0 8px; color: var(--app-accent); font-size: 11px; font-weight: 700; letter-spacing: .15em; }
-        .preview-intro h1 { margin: 0 0 8px; font-size: clamp(24px, 3vw, 34px); letter-spacing: -.03em; }
-        .preview-intro p:last-child { margin: 0; color: var(--app-muted); font-size: 14px; }
-        .preview-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-bottom: 24px; }
-        .preview-grid h2 { margin: 0 0 12px; font-size: 13px; color: var(--app-muted); font-weight: 500; }
-        .preview-value { margin: 0; font-size: 30px; font-weight: 700; }
-        .preview-value small { font-size: 12px; color: var(--app-muted); font-weight: 400; }
-        .preview-section { margin-bottom: 24px; }
-        .preview-section h2 { margin: 0 0 12px; font-size: 18px; }
-        .preview-section p { color: var(--app-muted); font-size: 14px; }
+        .preview-grid {
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: var(--app-space-md);
+            margin-top: var(--app-card-gap);
+        }
+        .preview-grid + .app-card { margin-top: var(--app-card-gap); }
+        .preview-value { font-weight: 700; }
+        .preview-value small { color: var(--app-muted); font-weight: 400; }
+        .preview-colors {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+            gap: var(--app-space-sm) var(--app-space-md);
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+        .preview-colors li { display: flex; align-items: center; gap: var(--app-space-sm); }
+        .preview-colors li::before {
+            content: "";
+            flex: 0 0 var(--app-space-md);
+            height: var(--app-space-md);
+            border: 1px solid var(--app-border);
+            border-radius: var(--app-space-xs);
+            background: var(--preview-swatch);
+        }
         .preview-section table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px; }
         .preview-section th, .preview-section td { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--app-border); white-space: nowrap; }
         .preview-section th { color: var(--app-muted); background: var(--app-main-bg); font-size: 12px; }
@@ -25,10 +40,9 @@
         .preview-placeholder span { height: 12px; border-radius: 3px; background: var(--app-main-bg); }
         .preview-placeholder span:nth-child(2) { width: 75%; }
         .preview-placeholder span:nth-child(3) { width: 45%; }
-        .preview-note { color: var(--app-muted); font-size: 12px; padding-bottom: 12px; }
+        .preview-note { color: var(--app-muted); }
         @media (max-width: 640px) {
-            .preview-grid { grid-template-columns: minmax(0, 1fr); }
-            .preview-value { font-size: 26px; }
+            .preview-grid { grid-template-columns: minmax(0, 1fr); gap: var(--app-card-gap); }
         }
     </style>
 </head>
@@ -60,11 +74,8 @@
         </nav>
     </aside>
     <main class="app-main" id="main-content" tabindex="0" aria-label="レイアウト確認コンテンツ">
-        <div class="preview-intro">
-            <p class="preview-eyebrow">LAYOUT PREVIEW</p>
-            <h1>MLB情報を、ひとつの場所に。</h1>
-            <p>共通レイアウトの確認用ページです。以下はダミーコンテンツで、実際の試合データではありません。</p>
-        </div>
+        <h1>共通デザインの確認</h1>
+        <p>各画面で使う文字サイズ、配色、余白を、ダミーデータで確認できます。</p>
         <div class="preview-grid">
             <section class="app-card">
                 <h2>HEADER</h2><p class="preview-value">160 <small>px / 画面上部</small></p>
@@ -77,7 +88,6 @@
             </section>
         </div>
         <section class="app-card preview-section">
-            <p class="preview-eyebrow">01 / TABLE</p>
             <h2>幅の広い表の表示確認</h2>
             <p>狭い画面では表の領域だけを横スクロールできます。チーム名・数値は確認用です。</p>
             <div class="app-table-scroll" tabindex="0" role="region" aria-label="横スクロール可能なダミー成績表">
@@ -92,26 +102,45 @@
             </div>
         </section>
         <section class="app-card preview-section">
-            <p class="preview-eyebrow">02 / SCROLL</p><h2>メイン領域のスクロール</h2>
+            <h2>メイン領域のスクロール</h2>
             <p>この領域を下へスクロールし、ヘッダーとメニューが同じ位置に残ることを確認します。</p>
             <div class="preview-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
         </section>
         <section class="app-card preview-section">
-            <p class="preview-eyebrow">03 / CONTENT</p><h2>情報をまとめるカード</h2>
+            <h2>情報をまとめるカード</h2>
             <p>白いカードと明るい背景で情報を区切ります。今後の試合情報や成績表示を配置する領域です。</p>
-            <div class="preview-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
+            <h3>共通カラー</h3>
+            <ul class="preview-colors" role="list">
+                <li style="--preview-swatch: var(--app-header-bg)">ヘッダー背景</li>
+                <li style="--preview-swatch: var(--app-sidebar-bg)">サイドバー背景</li>
+                <li style="--preview-swatch: var(--app-main-bg)">メイン背景</li>
+                <li style="--preview-swatch: var(--app-card-bg)">カード背景</li>
+                <li style="--preview-swatch: var(--app-accent)">アクセント</li>
+                <li style="--preview-swatch: var(--app-text)">基本文字</li>
+                <li style="--preview-swatch: var(--app-muted)">補助文字</li>
+                <li style="--preview-swatch: var(--app-sidebar-text)">サイドバー文字</li>
+                <li style="--preview-swatch: var(--app-active-text)">選択中文字</li>
+                <li style="--preview-swatch: var(--app-border)">境界線</li>
+                <li style="--preview-swatch: var(--app-nav-hover-bg)">メニューホバー</li>
+                <li style="--preview-swatch: var(--app-focus)">フォーカス</li>
+            </ul>
+            <h3>文字サイズ</h3>
+            <h4>本文のサンプル</h4>
+            <p>試合情報、順位表、選手成績の説明に使用する本文です。</p>
+            <h5>補足情報のサンプル</h5>
+            <p class="preview-note"><small>注記などに使用する補助文字です。</small></p>
         </section>
         <section class="app-card preview-section">
-            <p class="preview-eyebrow">04 / NAVIGATION</p><h2>メニューの表示確認</h2>
+            <h2>メニューの表示確認</h2>
             <p>「試合一覧」を選択中の状態で表示しています。他の項目にマウスを重ねたり、Tabキーで移動したりして確認できます。</p>
             <div class="preview-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
         </section>
         <section class="app-card preview-section">
-            <p class="preview-eyebrow">05 / RESPONSIVE</p><h2>狭い画面での表示</h2>
+            <h2>狭い画面での表示</h2>
             <p>画面幅が640px以下になると、メニューをヘッダーの下へ配置します。内容にはメイン領域のスクロールでアクセスできます。</p>
             <div class="preview-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
         </section>
-        <p class="preview-note">プレビューの末尾です。この画面からMLB APIへの通信は行いません。</p>
+        <p class="preview-note"><small>プレビューの末尾です。この画面からMLB APIへの通信は行いません。</small></p>
     </main>
 </body>
 </html>

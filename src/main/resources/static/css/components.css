@@ -1,0 +1,152 @@
+/* 操作部品とメッセージで共有する寸法・配色を管理します。 */
+:root {
+    --app-control-radius: 6px;
+    --app-control-min-height: 38px;
+    --app-control-border: #BBC8D6;
+    --app-accent-hover: #1D4C7C;
+    --app-control-tint: #EDF4FB;
+    --app-control-tint-border: #B8CDE2;
+    --app-table-hover-bg: #E7F0FA;
+    --app-neutral-text: #586475;
+    --app-neutral-bg: #E7EBEF;
+    --app-error-text: #A52C36;
+    --app-error-bg: #FCE8EA;
+}
+
+/* ボタンとリンクの操作種別に応じて背景と余白を切り替えます。 */
+.app-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
+    max-width: 100%;
+    min-height: var(--app-control-min-height);
+    padding: var(--app-space-sm) var(--app-space-md);
+    border: 1px solid var(--app-accent);
+    border-radius: var(--app-control-radius);
+    color: var(--app-accent);
+    background: var(--app-card-bg);
+    font: 600 var(--app-font-size-base)/var(--app-heading-line-height) var(--app-font-family);
+    text-align: center;
+    text-decoration: none;
+    overflow-wrap: anywhere;
+    vertical-align: middle;
+    cursor: pointer;
+}
+.app-button-primary {
+    color: var(--app-active-text);
+    background: var(--app-accent);
+}
+.app-button-primary:hover:not(:disabled) {
+    border-color: var(--app-accent-hover);
+    background: var(--app-accent-hover);
+}
+.app-button-secondary:hover:not(:disabled) { background: var(--app-control-tint); }
+.app-button-small {
+    min-height: 0;
+    padding: var(--app-space-xs) var(--app-nav-space);
+    border-color: var(--app-control-tint-border);
+    background: var(--app-control-tint);
+    font-size: var(--app-font-size-small);
+}
+.app-button-small:hover:not(:disabled) { background: var(--app-table-hover-bg); }
+.app-button:disabled {
+    border-color: var(--app-control-border);
+    color: var(--app-neutral-text);
+    background: var(--app-neutral-bg);
+    cursor: not-allowed;
+}
+
+/* 入力欄はブラウザ標準のカレンダー、選択肢、数値操作を維持します。 */
+.app-input,
+.app-select {
+    box-sizing: border-box;
+    max-width: 100%;
+    min-height: var(--app-control-min-height);
+    padding: var(--app-space-sm) var(--app-nav-space);
+    border: 1px solid var(--app-control-border);
+    border-radius: var(--app-control-radius);
+    color: var(--app-text);
+    background: var(--app-card-bg);
+    font: var(--app-font-size-base)/var(--app-heading-line-height) var(--app-font-family);
+    vertical-align: middle;
+}
+.app-form-label {
+    font-family: var(--app-font-family);
+    font-weight: 600;
+}
+
+.app-link,
+.app-link:visited {
+    color: var(--app-accent);
+    text-decoration: underline;
+}
+.app-link:hover { color: var(--app-accent-hover); }
+.app-button:focus-visible,
+.app-input:focus-visible,
+.app-select:focus-visible,
+.app-link:focus-visible,
+.app-table-scroll:focus-visible {
+    outline: 2px solid var(--app-accent);
+    outline-offset: 2px;
+}
+.app-table-scroll:focus-visible { outline-offset: -2px; }
+
+/* 列見出しと行見出しを区別し、セルの間には横罫線を引きます。 */
+.app-table {
+    border-collapse: collapse;
+    font-size: 15px;
+}
+.app-table :is(th, td) {
+    padding: var(--app-space-sm) var(--app-nav-space);
+    border-bottom: 1px solid var(--app-border);
+    text-align: left;
+    white-space: nowrap;
+}
+.app-table thead th {
+    color: var(--app-active-text);
+    background: var(--app-header-bg);
+    font-weight: 600;
+}
+.app-table tbody tr:nth-child(odd) { background: var(--app-card-bg); }
+.app-table tbody tr:nth-child(even) { background: var(--app-main-bg); }
+.app-table tbody tr:hover { background: var(--app-table-hover-bg); }
+.app-table .app-table-number { text-align: right; }
+.app-table .app-table-center { text-align: center; }
+.app-table :is(.app-table-number, .app-table-center) { font-variant-numeric: tabular-nums; }
+
+/* 実画面では中立色を使い、色分けのクラスはプレビューで確認できます。 */
+.app-status {
+    display: inline-block;
+    padding: var(--app-space-xs) var(--app-space-sm);
+    border-radius: var(--app-control-radius);
+    color: var(--app-neutral-text);
+    background: var(--app-neutral-bg);
+    font-size: var(--app-font-size-small);
+    font-weight: 600;
+    white-space: nowrap;
+}
+.app-status-final { color: #24613F; background: #E5F3EA; }
+.app-status-live { color: var(--app-error-text); background: var(--app-error-bg); }
+.app-status-scheduled { color: var(--app-accent); background: var(--app-table-hover-bg); }
+.app-status-delayed { color: #8A601B; background: #FFF1D4; }
+.app-status-cancelled,
+.app-status-unknown { color: var(--app-neutral-text); background: var(--app-neutral-bg); }
+
+/* エラーと正常に取得できた0件のメッセージを区別します。 */
+.app-alert,
+.app-empty {
+    padding: var(--app-nav-space);
+    border-radius: var(--app-control-radius);
+    font-size: var(--app-font-size-base);
+    overflow-wrap: anywhere;
+}
+.app-alert-error {
+    border: 1px solid #E7B6BA;
+    color: var(--app-error-text);
+    background: var(--app-error-bg);
+}
+.app-empty {
+    color: var(--app-muted);
+    background: var(--app-main-bg);
+}

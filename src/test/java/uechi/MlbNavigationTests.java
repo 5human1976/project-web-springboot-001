@@ -29,7 +29,7 @@ import org.springframework.test.web.servlet.MvcResult;
  * ポストシーズン連携と既存の通常試合・順位表の画面遷移の回帰確認に使用します。
  *
  * 【作成日】2026-11-30
- * 【最終更新日】2026-12-03
+ * 【最終更新日】2026-12-04
  *
  * @author masa
  * @version 1.0
@@ -333,6 +333,9 @@ class MlbNavigationTests {
     private MvcResult page(String url) throws Exception {
         // 実際のSpring MVCとThymeleafで要求を処理し、正常なHTML応答を取得します。
         MvcResult result = mvc.perform(get(url)).andExpect(status().isOk()).andReturn();
+        // 共通デザイン基盤の直後に共通UIのスタイルシートを読み込むことを確認します。
+        assertTrue(Pattern.compile("<link rel=\"stylesheet\" href=\"/css/layout\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/components\\.css\">").matcher(html(result)).find());
         // 既存の詳細・往復・エラーテストでも、遷移元に対応する共通レイアウトを確認します。
         if ("mlb-detail".equals(result.getModelAndView().getViewName())) {
             assertGameDetailLayout(result);
@@ -385,7 +388,7 @@ class MlbNavigationTests {
         assertEquals(tableCount,
                 Pattern.compile("class=\"app-table-scroll\"").matcher(rendered).results().count());
         assertEquals(tableCount,
-                Pattern.compile("<table class=\"yearly-stats\">").matcher(rendered).results().count());
+                Pattern.compile("<table class=\"yearly-stats app-table\">").matcher(rendered).results().count());
         assertEquals(hitting != null && hitting.isEmpty(), rendered.contains("年度別打撃成績がありません。"));
     }
 
@@ -449,15 +452,16 @@ class MlbNavigationTests {
         // 略語説明の直後に、該当する表だけを囲むスクロール領域があることを確認します。
         String table = Pattern.compile(Pattern.quote("<p class=\"stats-description\">" + description + "</p>")
                 + "\\s*<div class=\"app-table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"" + label + "\">"
-                + "\\s*<table class=\"yearly-stats\">(.*?)</table>\\s*</div>", Pattern.DOTALL)
+                + "\\s*<table class=\"yearly-stats app-table\">(.*?)</table>\\s*</div>", Pattern.DOTALL)
                 .matcher(rendered).results().findFirst().orElseThrow().group(1);
-        assertEquals(columns, Pattern.compile("<th scope=\"col\">([^<]*)</th>")
+        assertEquals(columns, Pattern.compile("<th scope=\"col\" class=\"app-table-(?:center|number)\">([^<]*)</th>")
                 .matcher(table).results().map(match -> match.group(1)).toList());
-        assertEquals(years, Pattern.compile("<th scope=\"row\">([^<]*)</th>")
+        assertEquals(years, Pattern.compile("<th scope=\"row\" class=\"app-table-center\">([^<]*)</th>")
                 .matcher(table).results().map(match -> match.group(1)).toList());
-        String row = Pattern.compile("<th scope=\"row\">" + years.getFirst() + "</th>(.*?)</tr>", Pattern.DOTALL)
+        String row = Pattern.compile("<th scope=\"row\" class=\"app-table-center\">"
+                + years.getFirst() + "</th>(.*?)</tr>", Pattern.DOTALL)
                 .matcher(table).results().findFirst().orElseThrow().group(1);
-        assertEquals(firstRowValues, Pattern.compile("<td>([^<]*)</td>")
+        assertEquals(firstRowValues, Pattern.compile("<td class=\"app-table-number\">([^<]*)</td>")
                 .matcher(row).results().map(match -> match.group(1)).toList());
     }
 
@@ -538,7 +542,7 @@ class MlbNavigationTests {
         assertTrue(Pattern.compile("type=\"number\" id=\"season\" name=\"season\" min=\"1876\"\\s+max=\""
                 + currentTeamYear() + "\"").matcher(rendered).find());
         assertTrue(rendered.contains("step=\"1\" required"));
-        assertTrue(rendered.contains("<button type=\"submit\">表示</button>"));
+        assertTrue(rendered.contains("<button type=\"submit\" class=\"app-button app-button-primary\">表示</button>"));
     }
 
     private int currentTeamYear() {
@@ -566,8 +570,9 @@ class MlbNavigationTests {
         assertTrue(team.contains("<dt>地区</dt><dd>West</dd>"));
         assertTrue(team.contains("<dt>本拠地</dt><dd>Park</dd>"));
         assertTrue(team.contains("class=\"app-table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"年度別選手一覧\""));
-        assertTrue(team.contains("<table class=\"yearly-stats\">"));
-        assertEquals(List.of("背番号", "選手名", "ポジション"), Pattern.compile("<th scope=\"col\">([^<]+)</th>")
+        assertTrue(team.contains("<table class=\"yearly-stats app-table\">"));
+        assertEquals(List.of("背番号", "選手名", "ポジション"),
+                Pattern.compile("<th scope=\"col\"(?: class=\"app-table-center\")?>([^<]+)</th>")
                 .matcher(team).results().map(column -> column.group(1)).toList());
         for (String name : List.of("Unknown ID", "Zero ID", "Negative ID")) {
             assertTrue(team.contains("<span>" + name + "</span>"));
@@ -770,16 +775,16 @@ class MlbNavigationTests {
         // GETフォーム・降順の5選択肢・単一の選択状態・フォーム直下の補足文を確認します。
         assertPostseasonLayout(html);
         assertTrue(Pattern.compile("<form method=\"get\" action=\"/mlb/postseason\"[^>]*>").matcher(html).find());
-        assertTrue(html.contains("<label for=\"season\">対象年度</label>"));
-        assertTrue(html.contains("<select id=\"season\" name=\"season\""));
-        assertTrue(html.contains("aria-describedby=\"season-note\""));
+        assertTrue(html.contains("<label for=\"season\" class=\"app-form-label\">対象年度</label>"));
+        assertTrue(html.contains("<select id=\"season\" name=\"season\""
+                + " aria-describedby=\"season-note\" class=\"app-select\">"));
         var options = Pattern.compile("<option([^>]*)>([^<]*)</option>").matcher(html).results().toList();
         assertEquals(List.of("2026年", "2025年", "2024年", "2023年", "2022年"),
                 options.stream().map(option -> option.group(2)).toList());
         var selected = options.stream().filter(option -> option.group(1).contains("selected=\"selected\"")).toList();
         assertEquals(1, selected.size());
         assertTrue(selected.getFirst().group(1).contains("value=\"" + year + "\""));
-        assertTrue(html.contains("<button type=\"submit\">表示</button>"));
+        assertTrue(html.contains("<button type=\"submit\" class=\"app-button app-button-primary\">表示</button>"));
         assertTrue(Pattern.compile("</form>\\s*<p id=\"season-note\">2021年以前の年度は未実装です。</p>").matcher(html).find());
     }
 
@@ -865,6 +870,7 @@ class MlbNavigationTests {
         var returns = Pattern.compile("<a[^>]*href=\"([^\"]*)\"[^>]*>(← [^<]*戻る)</a>")
                 .matcher(html).results().toList();
         assertEquals(1, returns.size(), html);
+        assertTrue(returns.getFirst().group().contains("class=\"app-button app-button-secondary\""));
         assertEquals(label, returns.getFirst().group(2));
         assertEquals(url, returns.getFirst().group(1).replace("&amp;", "&"));
     }
@@ -881,7 +887,8 @@ class MlbNavigationTests {
         String rendered = html(result);
         assertTrue(rendered.contains("<form action=\"/mlb\" method=\"get\">"));
         assertTrue(rendered.contains("name=\"targetDate\" value=\"2025-10-01\""));
-        assertTrue(rendered.contains(">試合情報を検索</button>"));
+        assertTrue(rendered.contains("class=\"app-button app-button-primary\">試合情報を検索</button>"));
+        assertTrue(rendered.contains("<span class=\"app-status\">Final</span>"));
         assertEquals(10, Pattern.compile("<th scope=\"col\"").matcher(rendered).results().count());
         assertEquals(10, Pattern.compile("<td(?:\s[^>]*)?>").matcher(rendered).results().count());
         assertTrue(rendered.contains("class=\"app-table-scroll\" tabindex=\"0\""));
@@ -896,7 +903,8 @@ class MlbNavigationTests {
         when(games.getGames(java.time.LocalDate.of(2025, 12, 1))).thenReturn(List.of());
         var result = page("/mlb?targetDate=2025-12-01");
         assertGameListLayout(result);
-        assertTrue(html(result).contains("対象日の試合はありません。"));
+        assertTrue(Pattern.compile("class=\"app-empty\">\\s*対象日の試合はありません。")
+                .matcher(html(result)).find());
         assertFalse(html(result).contains("<table"));
     }
 
@@ -906,7 +914,7 @@ class MlbNavigationTests {
         when(games.getGames(java.time.LocalDate.of(2025, 10, 1))).thenThrow(new IllegalStateException());
         var result = page("/mlb?targetDate=2025-10-01");
         assertGameListLayout(result);
-        assertTrue(html(result).contains("MLB試合情報の取得に失敗しました。"));
+        assertTrue(html(result).contains("class=\"app-alert app-alert-error\" role=\"alert\">MLB試合情報の取得に失敗しました。"));
     }
 
     private void assertGameListLayout(MvcResult result) throws Exception {
@@ -1042,8 +1050,8 @@ class MlbNavigationTests {
                 .matcher(rendered).find());
         assertTrue(rendered.contains("<section class=\"app-card\" aria-label=\"年度選択\">"));
         assertTrue(rendered.contains("<form method=\"get\" action=\"/mlb/standings\">"));
-        assertTrue(rendered.contains("<select id=\"season\" name=\"season\">"));
-        assertTrue(rendered.contains("<button type=\"submit\">表示</button>"));
+        assertTrue(rendered.contains("<select id=\"season\" name=\"season\" class=\"app-select\">"));
+        assertTrue(rendered.contains("<button type=\"submit\" class=\"app-button app-button-primary\">表示</button>"));
         assertTrue(links(rendered, "/mlb").contains("/mlb"));
         assertEquals(List.of("/mlb/postseason"), links(rendered, "/mlb/postseason"));
     }

@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>共通レイアウト確認 | MLB DATA HUB</title>
     <link rel="stylesheet" href="/css/layout.css">
+    <link rel="stylesheet" href="/css/components.css">
     <style>
         /* 確認用コンテンツの装飾です。共通CSSには含めません。 */
         .preview-grid {
@@ -33,9 +34,8 @@
             border-radius: var(--app-space-xs);
             background: var(--preview-swatch);
         }
-        .preview-section table { width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px; }
-        .preview-section th, .preview-section td { padding: 14px 16px; text-align: left; border-bottom: 1px solid var(--app-border); white-space: nowrap; }
-        .preview-section th { color: var(--app-muted); background: var(--app-main-bg); font-size: 12px; }
+        .preview-section .app-table { width: 100%; min-width: 760px; }
+        .preview-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--app-space-sm); }
         .preview-placeholder { display: grid; gap: 12px; margin-top: 24px; }
         .preview-placeholder span { height: 12px; border-radius: 3px; background: var(--app-main-bg); }
         .preview-placeholder span:nth-child(2) { width: 75%; }
@@ -87,19 +87,81 @@
                 <h2>MAIN CONTENT</h2><p class="preview-value">24 <small>px / 内側の余白</small></p>
             </section>
         </div>
-        <section class="app-card preview-section">
+        <section class="app-card" id="preview-controls">
+            <h2>ボタンとリンク</h2>
+            <div class="preview-controls">
+                <button type="button" class="app-button app-button-primary">表示</button>
+                <a class="app-button app-button-secondary" href="#preview-controls">← ボタンとリンクへ戻る</a>
+                <a class="app-button app-button-small" href="#preview-table">詳細</a>
+                <button type="button" class="app-button app-button-primary" disabled>操作不可</button>
+                <a class="app-link" href="#preview-table">ダミー成績表</a>
+            </div>
+            <h3>入力欄</h3>
+            <p><label class="app-form-label" for="preview-date">対象日</label>
+                <input class="app-input" id="preview-date" type="date" value="2026-08-20"></p>
+            <p><label class="app-form-label" for="preview-number">ロスター年度</label>
+                <input class="app-input" id="preview-number" type="number" min="1876" max="2026" step="1" value="2025"></p>
+            <p><label class="app-form-label" for="preview-season">対象年度</label>
+                <select class="app-select" id="preview-season">
+                    <option value="2025">2025年</option>
+                    <option value="2024">2024年</option>
+                </select></p>
+        </section>
+        <section class="app-card preview-section" id="preview-table">
             <h2>幅の広い表の表示確認</h2>
             <p>狭い画面では表の領域だけを横スクロールできます。チーム名・数値は確認用です。</p>
             <div class="app-table-scroll" tabindex="0" role="region" aria-label="横スクロール可能なダミー成績表">
-                <table>
-                    <thead><tr><th scope="col">チーム</th><th scope="col">試合</th><th scope="col">勝</th><th scope="col">敗</th><th scope="col">勝率</th><th scope="col">得点</th><th scope="col">失点</th><th scope="col">状態</th></tr></thead>
+                <table class="app-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">チーム</th>
+                            <th scope="col" class="app-table-number">試合</th>
+                            <th scope="col" class="app-table-number">勝</th>
+                            <th scope="col" class="app-table-number">敗</th>
+                            <th scope="col" class="app-table-number">勝率</th>
+                            <th scope="col" class="app-table-number">得点</th>
+                            <th scope="col" class="app-table-number">失点</th>
+                            <th scope="col" class="app-table-center">状態</th>
+                        </tr>
+                    </thead>
                     <tbody>
-                        <tr><td>サンプルチーム A</td><td>10</td><td>6</td><td>4</td><td>.600</td><td>42</td><td>35</td><td>ダミーデータ</td></tr>
-                        <tr><td>サンプルチーム B</td><td>10</td><td>5</td><td>5</td><td>.500</td><td>38</td><td>38</td><td>ダミーデータ</td></tr>
-                        <tr><td>サンプルチーム C</td><td>10</td><td>4</td><td>6</td><td>.400</td><td>35</td><td>42</td><td>ダミーデータ</td></tr>
+                        <tr>
+                            <th scope="row">サンプルチーム A</th>
+                            <td class="app-table-number">10</td><td class="app-table-number">6</td><td class="app-table-number">4</td>
+                            <td class="app-table-number">.600</td><td class="app-table-number">42</td><td class="app-table-number">35</td>
+                            <td class="app-table-center">ダミーデータ</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">サンプルチーム B</th>
+                            <td class="app-table-number">10</td><td class="app-table-number">5</td><td class="app-table-number">5</td>
+                            <td class="app-table-number">.500</td><td class="app-table-number">38</td><td class="app-table-number">38</td>
+                            <td class="app-table-center">ダミーデータ</td>
+                        </tr>
+                        <tr>
+                            <th scope="row">サンプルチーム C</th>
+                            <td class="app-table-number">10</td><td class="app-table-number">4</td><td class="app-table-number">6</td>
+                            <td class="app-table-number">.400</td><td class="app-table-number">35</td><td class="app-table-number">42</td>
+                            <td class="app-table-center">ダミーデータ</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
+        </section>
+        <section class="app-card">
+            <h2>試合状態</h2>
+            <div class="preview-controls">
+                <span class="app-status app-status-final">Final</span>
+                <span class="app-status app-status-live">In Progress</span>
+                <span class="app-status app-status-scheduled">Scheduled</span>
+                <span class="app-status app-status-delayed">Delayed</span>
+                <span class="app-status app-status-delayed">Postponed</span>
+                <span class="app-status app-status-delayed">Suspended</span>
+                <span class="app-status app-status-cancelled">Cancelled</span>
+                <span class="app-status app-status-unknown">Unknown</span>
+            </div>
+            <h3>メッセージ</h3>
+            <p class="app-alert app-alert-error">試合情報の取得に失敗しました。</p>
+            <p class="app-empty">対象日の試合はありません。</p>
         </section>
         <section class="app-card preview-section">
             <h2>メイン領域のスクロール</h2>

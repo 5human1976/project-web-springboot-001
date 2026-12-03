@@ -4,53 +4,47 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MLB 試合情報</title>
+    <title>MLB 試合一覧</title>
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <link rel="stylesheet" th:href="@{/css/components.css}">
-    <style>
-        .vs-mark { width: 24px; }
-        .app-table { margin-top: var(--app-space-md); }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/pages/games.css}">
 </head>
 
 <body class="app-layout">
     <header th:replace="~{fragments/header :: header}"></header>
     <aside th:replace="~{fragments/sidebar :: sidebar('games')}"></aside>
     <main class="app-main" id="main-content" tabindex="0">
-        <h1>MLB 試合情報</h1>
+        <h1>MLB 試合一覧</h1>
         <section class="app-card" aria-label="日付検索">
-            <form th:action="@{/mlb}" method="get">
-                <p>
-                    <label for="target-date" class="app-form-label">対象日</label>
-                    <input type="date" id="target-date" name="targetDate" th:value="${targetDate}" class="app-input">
-                </p>
+            <form th:action="@{/mlb}" method="get" class="games-search-form">
+                <label for="target-date" class="app-form-label">対象日</label>
+                <input type="date" id="target-date" name="targetDate" th:value="${targetDate}" class="app-input">
                 <button type="submit" class="app-button app-button-primary">試合情報を検索</button>
             </form>
         </section>
-        <section class="app-card" aria-label="試合情報">
-            <p th:if="${targetDate != null}">
-                指定した対象日：<span th:text="${targetDate}"></span>
-            </p>
-            <p th:if="${gameCount != null}">
-                取得試合数：<span th:text="${gameCount}"></span>
-            </p>
+        <section class="app-card" aria-label="試合情報" th:if="${targetDate != null}">
+            <h2>試合一覧</h2>
+            <div class="games-result-summary">
+                <p>対象日：<span th:text="${targetDate}"></span></p>
+                <p class="games-result-count" th:if="${gameCount != null}" th:text="${gameCount + '試合'}"></p>
+            </div>
             <p th:if="${games != null and #lists.isEmpty(games)}" class="app-empty">
                 対象日の試合はありません。
             </p>
             <div class="app-table-scroll" tabindex="0" role="region" aria-label="試合情報テーブル"
                  th:if="${games != null and !#lists.isEmpty(games)}">
-                <table class="app-table">
+                <table class="app-table games-table">
                     <thead>
                         <tr>
-                            <th scope="col" class="app-table-center">開始日</th>
-                            <th scope="col" class="app-table-center">開始時刻（JST）</th>
-                            <th scope="col">ビジターチーム</th>
+                            <th scope="col" class="app-table-center">日付</th>
+                            <th scope="col" class="app-table-center">時刻（JST）</th>
+                            <th scope="col">Away</th>
                             <th scope="col" aria-label="対戦" class="app-table-center"></th>
-                            <th scope="col">ホームチーム</th>
-                            <th scope="col" class="app-table-center">試合状況</th>
+                            <th scope="col">Home</th>
+                            <th scope="col" class="app-table-center">状態</th>
                             <th scope="col">球場</th>
                             <th scope="col">シリーズ</th>
-                            <th scope="col" class="app-table-center">シリーズ内試合番号</th>
+                            <th scope="col" class="app-table-center">第何戦</th>
                             <th scope="col" class="app-table-center">詳細</th>
                         </tr>
                     </thead>
@@ -58,10 +52,12 @@
                         <tr th:each="game : ${games}">
                             <td th:text="${#strings.substring(game.gameDateJst, 0, 10)}" class="app-table-center"></td>
                             <td th:text="${#strings.substring(game.gameDateJst, 11, 16)}" class="app-table-center"></td>
-                            <td th:text="${game.awayTeam}"></td>
+                            <td class="games-team-name" th:text="${game.awayTeam}"></td>
                             <td class="vs-mark app-table-center">VS</td>
-                            <td th:text="${game.homeTeam}"></td>
-                            <td class="app-table-center"><span class="app-status" th:text="${game.status}"></span></td>
+                            <td class="games-team-name" th:text="${game.homeTeam}"></td>
+                            <td class="app-table-center">
+                                <span th:replace="~{fragments/game-status :: status(${game.status})}"></span>
+                            </td>
                             <td th:text="${game.venue}"></td>
                             <td th:text="${game.seriesDescription}"></td>
                             <td th:text="${game.seriesGameNumber != null ? game.seriesGameNumber : '-'}" class="app-table-center"></td>

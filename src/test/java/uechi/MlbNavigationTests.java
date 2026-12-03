@@ -875,26 +875,81 @@ class MlbNavigationTests {
         assertEquals(url, returns.getFirst().group(1).replace("&amp;", "&"));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/mlb", "/mlb?targetDate="})
+    void gameListWithoutDateShowsOnlySearchAndSkipsService(String url) throws Exception {
+        // 対象日の未指定と空欄送信では、空の結果カードを表示せず試合取得も呼び出さないことを確認します。
+        var result = page(url);
+        assertGameListLayout(result, false);
+        String rendered = html(result);
+        assertFalse(Pattern.compile("name=\"targetDate\"[^>]*value=\"[^\"]+\"").matcher(rendered).find());
+        assertFalse(rendered.contains("games-result-summary"));
+        assertFalse(rendered.contains("<table"));
+        verifyNoInteractions(games);
+    }
+
     @Test
     void gameListExpandsLayoutAndPreservesSearchAndColumns() throws Exception {
-        // 固定の試合データでFragment・フォーム・10列と詳細リンクを確認します。
+        // 固定の試合データでFragment・フォーム・概要・10列と詳細リンクを確認します。
+        var result = gameListWithStatus("Final");
+        assertGameListLayout(result, true);
+        String rendered = html(result);
+        assertTrue(rendered.contains("対象日：<span>2025-10-01</span>"));
+        assertTrue(rendered.contains("class=\"games-result-count\">1試合</p>"));
+        assertTrue(rendered.contains("name=\"targetDate\" value=\"2025-10-01\""));
+        assertTrue(rendered.contains("class=\"app-button app-button-primary\">試合情報を検索</button>"));
+        assertTrue(rendered.contains("<span class=\"app-status app-status-final\">終了</span>"));
+        assertEquals(List.of("日付", "時刻（JST）", "Away", "", "Home", "状態", "球場", "シリーズ", "第何戦", "詳細"),
+                Pattern.compile("<th scope=\"col\"[^>]*>([^<]*)</th>")
+                        .matcher(rendered).results().map(match -> match.group(1)).toList());
+        assertTrue(rendered.contains("<th scope=\"col\" aria-label=\"対戦\" class=\"app-table-center\"></th>"));
+        assertTrue(rendered.contains(">VS</td>"));
+        assertEquals(10, Pattern.compile("<td(?:\\s[^>]*)?>").matcher(rendered).results().count());
+        assertTrue(rendered.contains("class=\"app-table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"試合情報テーブル\""));
+        var detailLinks = links(rendered, "/mlb/game/");
+        assertEquals(List.of("/mlb/game/813024?targetDate=2025-10-01"), detailLinks);
+        assertOnlyReturn(html(page(detailLinks.getFirst())),
+                "← 試合一覧へ戻る", "/mlb?targetDate=2025-10-01");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "Final, 終了, app-status-final",
+        "In Progress, 試合中, app-status-live",
+        "Scheduled, 開始前, app-status-scheduled",
+        "Pre-Game, 開始前, app-status-scheduled",
+        "Warmup, 開始準備中, app-status-scheduled",
+        "Delayed, 遅延, app-status-delayed",
+        "Postponed, 延期, app-status-delayed",
+        "Suspended, 中断, app-status-delayed",
+        "Cancelled, 中止, app-status-cancelled",
+        "Other State, Other State, app-status-unknown",
+        ", -, app-status-unknown",
+        "'', -, app-status-unknown",
+        "'   ', -, app-status-unknown",
+        "-, -, app-status-unknown"
+    })
+    void gameListRendersStatusLabelAndClass(String status, String label, String cssClass) throws Exception {
+        // 詳細状態ごとの表示文言と色のクラスを、固定データで生成したHTMLから確認します。
+        String rendered = html(gameListWithStatus(status));
+        assertTrue(rendered.contains("<span class=\"app-status " + cssClass + "\">" + label + "</span>"));
+    }
+
+    @Test
+    void gameListEscapesUnknownStatus() throws Exception {
+        // 未定義の詳細状態にHTMLタグがあっても、文字列として出力することを確認します。
+        String rendered = html(gameListWithStatus("<b>Other State</b>"));
+        assertTrue(rendered.contains("<span class=\"app-status app-status-unknown\">&lt;b&gt;Other State&lt;/b&gt;</span>"));
+        assertFalse(rendered.contains("<b>Other State</b>"));
+    }
+
+    private MvcResult gameListWithStatus(String status) throws Exception {
+        // 画面表示用の詳細状態だけを差し替え、同じ対象日と試合IDで一覧を取得します。
         var date = java.time.LocalDate.of(2025, 10, 1);
         when(games.getGames(date)).thenReturn(List.of(new MlbGame(813024,
                 "2025-10-01T01:00:00Z", "2025-10-01 10:00:00",
-                "Away", "Home", "Final", "Park", "Series", 1)));
-        var result = page("/mlb?targetDate=2025-10-01");
-        assertGameListLayout(result);
-        String rendered = html(result);
-        assertTrue(rendered.contains("<form action=\"/mlb\" method=\"get\">"));
-        assertTrue(rendered.contains("name=\"targetDate\" value=\"2025-10-01\""));
-        assertTrue(rendered.contains("class=\"app-button app-button-primary\">試合情報を検索</button>"));
-        assertTrue(rendered.contains("<span class=\"app-status\">Final</span>"));
-        assertEquals(10, Pattern.compile("<th scope=\"col\"").matcher(rendered).results().count());
-        assertEquals(10, Pattern.compile("<td(?:\s[^>]*)?>").matcher(rendered).results().count());
-        assertTrue(rendered.contains("class=\"app-table-scroll\" tabindex=\"0\""));
-        assertEquals(List.of("/mlb/game/813024?targetDate=2025-10-01"), links(rendered, "/mlb/game/"));
-        assertOnlyReturn(html(page("/mlb/game/813024?targetDate=2025-10-01")),
-                "← 試合一覧へ戻る", "/mlb?targetDate=2025-10-01");
+                "Away", "Home", status, "Park", "Series", 1)));
+        return page("/mlb?targetDate=2025-10-01");
     }
 
     @Test
@@ -902,7 +957,9 @@ class MlbNavigationTests {
         // 試合がない場合も共通部品を表示し、空の表は表示しないことを確認します。
         when(games.getGames(java.time.LocalDate.of(2025, 12, 1))).thenReturn(List.of());
         var result = page("/mlb?targetDate=2025-12-01");
-        assertGameListLayout(result);
+        assertGameListLayout(result, true);
+        assertTrue(html(result).contains("対象日：<span>2025-12-01</span>"));
+        assertTrue(html(result).contains("class=\"games-result-count\">0試合</p>"));
         assertTrue(Pattern.compile("class=\"app-empty\">\\s*対象日の試合はありません。")
                 .matcher(html(result)).find());
         assertFalse(html(result).contains("<table"));
@@ -913,21 +970,36 @@ class MlbNavigationTests {
         // API失敗時にも共通レイアウトとエラーメッセージを表示します。
         when(games.getGames(java.time.LocalDate.of(2025, 10, 1))).thenThrow(new IllegalStateException());
         var result = page("/mlb?targetDate=2025-10-01");
-        assertGameListLayout(result);
-        assertTrue(html(result).contains("class=\"app-alert app-alert-error\" role=\"alert\">MLB試合情報の取得に失敗しました。"));
+        assertGameListLayout(result, true);
+        String rendered = html(result);
+        assertTrue(rendered.contains("対象日：<span>2025-10-01</span>"));
+        assertTrue(rendered.contains("class=\"app-alert app-alert-error\" role=\"alert\">MLB試合情報の取得に失敗しました。"));
+        assertFalse(rendered.contains("games-result-count"));
+        assertFalse(rendered.contains("class=\"app-empty\""));
+        assertFalse(rendered.contains("<table"));
     }
 
-    private void assertGameListLayout(MvcResult result) throws Exception {
+    private void assertGameListLayout(MvcResult result, boolean showResults) throws Exception {
         // HTMLのvoid要素をXMLとして解析せず、展開後の属性とリンクを確認します。
         String rendered = html(result);
         assertTrue(rendered.contains("<body class=\"app-layout\">"));
-        assertTrue(rendered.contains("<link rel=\"stylesheet\" href=\"/css/layout.css\">"));
+        assertTrue(Pattern.compile("<link rel=\"stylesheet\" href=\"/css/layout\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/components\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/pages/games\\.css\">").matcher(rendered).find());
         assertTrue(rendered.contains("<header class=\"app-header\">"));
         assertTrue(rendered.contains(">MLB DATA HUB</span>"));
         assertEquals(3, Pattern.compile("class=\"app-header-news\"").matcher(rendered).results().count());
         assertTrue(rendered.contains("<aside class=\"app-sidebar\">"));
         assertTrue(rendered.contains("<main class=\"app-main\" id=\"main-content\" tabindex=\"0\">"));
-        assertEquals(2, Pattern.compile("<section class=\"app-card\"").matcher(rendered).results().count());
+        assertTrue(rendered.contains("<title>MLB 試合一覧</title>"));
+        assertTrue(rendered.contains("<h1>MLB 試合一覧</h1>"));
+        assertTrue(rendered.contains("<section class=\"app-card\" aria-label=\"日付検索\">"));
+        assertTrue(rendered.contains("<form action=\"/mlb\" method=\"get\" class=\"games-search-form\">"));
+        assertTrue(rendered.contains("<label for=\"target-date\" class=\"app-form-label\">対象日</label>"));
+        assertTrue(rendered.contains("<input type=\"date\" id=\"target-date\" name=\"targetDate\""));
+        assertEquals(showResults, rendered.contains("<section class=\"app-card\" aria-label=\"試合情報\">"));
+        assertEquals(showResults, rendered.contains("<h2>試合一覧</h2>"));
+        assertEquals(showResults ? 2 : 1, Pattern.compile("<section class=\"app-card\"").matcher(rendered).results().count());
         assertEquals(1, Pattern.compile("aria-current=\"page\"").matcher(rendered).results().count());
         assertEquals(1, Pattern.compile("class=\"app-nav-link is-active\"").matcher(rendered).results().count());
         assertTrue(Pattern.compile("<a class=\"app-nav-link is-active\" href=\"/mlb\"\\s+aria-current=\"page\">")

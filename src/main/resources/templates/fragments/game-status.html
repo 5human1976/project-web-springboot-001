@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- APIの詳細状態を表示名と色に対応付け、未定義の文字列はそのままエスケープして表示します。 -->
+<span class="app-status" th:fragment="status(state)"
+      th:with="states=${({
+          'Final': {'label': '終了', 'cssClass': 'app-status-final'},
+          'In Progress': {'label': '試合中', 'cssClass': 'app-status-live'},
+          'Scheduled': {'label': '開始前', 'cssClass': 'app-status-scheduled'},
+          'Pre-Game': {'label': '開始前', 'cssClass': 'app-status-scheduled'},
+          'Warmup': {'label': '開始準備中', 'cssClass': 'app-status-scheduled'},
+          'Delayed': {'label': '遅延', 'cssClass': 'app-status-delayed'},
+          'Postponed': {'label': '延期', 'cssClass': 'app-status-delayed'},
+          'Suspended': {'label': '中断', 'cssClass': 'app-status-delayed'},
+          'Cancelled': {'label': '中止', 'cssClass': 'app-status-cancelled'}
+      })}, presentation=${state != null ? states.get(state) : null}"
+      th:classappend="${presentation != null ? presentation['cssClass'] : 'app-status-unknown'}"
+      th:text="${presentation != null ? presentation['label'] : (#strings.isEmpty(state) ? '-' : state)}"></span>
+</body>
+</html>

@@ -1,0 +1,37 @@
+/* 日付検索と検索結果の概要を、利用できる幅に合わせて並べます。 */
+.games-search-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-nav-space);
+}
+
+.games-result-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: var(--app-space-sm) var(--app-nav-space);
+}
+
+.games-result-summary > p { margin: 0; }
+
+.games-result-count {
+    color: var(--app-accent);
+    font-size: var(--app-font-size-h3);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 表はカードの幅を使い、列が収まらない場合は既存の表領域内でスクロールします。 */
+.games-table {
+    width: 100%;
+    margin-top: var(--app-space-md);
+}
+
+.games-team-name { font-weight: 600; }
+
+.vs-mark {
+    width: 24px;
+    color: var(--app-muted);
+}

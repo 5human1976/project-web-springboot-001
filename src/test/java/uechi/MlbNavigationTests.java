@@ -667,7 +667,9 @@ class MlbNavigationTests {
         boolean postseasonReturn = Boolean.TRUE.equals(result.getModelAndView().getModel().get("postseasonReturn"));
         String selectedUrl = postseasonReturn ? "/mlb/postseason" : "/mlb";
         assertTrue(rendered.contains("<body class=\"app-layout\">"));
-        assertTrue(rendered.contains("<link rel=\"stylesheet\" href=\"/css/layout.css\">"));
+        assertTrue(Pattern.compile("<link rel=\"stylesheet\" href=\"/css/layout\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/components\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/pages/game-detail\\.css\">").matcher(rendered).find());
         assertTrue(rendered.contains("<header class=\"app-header\">"));
         assertTrue(rendered.contains(">MLB DATA HUB</span>"));
         assertTrue(rendered.contains(">BASEBALL INFORMATION</span>"));
@@ -681,42 +683,61 @@ class MlbNavigationTests {
         assertEquals(List.of("/mlb/standings"), links(rendered, "/mlb/standings"));
         assertTrue(links(rendered, "/mlb/postseason").contains("/mlb/postseason"));
 
-        // 詳細がないときはカードと表へアクセスせず、取得できたときだけ3カードを表示します。
-        int expectedCards = result.getModelAndView().getModel().get("gameDetail") == null ? 0 : 3;
-        assertEquals(expectedCards, Pattern.compile("<section class=\"app-card\"").matcher(rendered).results().count());
+        // 取得成功時だけ試合結果、投手結果3件と両チームのカードを表示します。
+        int expectedCards = result.getModelAndView().getModel().get("gameDetail") == null ? 0 : 6;
+        assertEquals(expectedCards, Pattern.compile("<(?:section|div) class=\"app-card ")
+                .matcher(rendered).results().count());
         if (expectedCards == 0) {
             assertFalse(rendered.contains("<table"));
             assertFalse(rendered.contains("class=\"app-table-scroll\""));
+            assertFalse(rendered.contains("id=\"pitcher-decisions-heading\""));
+            assertFalse(rendered.contains("id=\"game-players-heading\""));
+            assertFalse(rendered.contains("class=\"game-stat-legend\""));
         } else {
-            assertTrue(rendered.contains("aria-label=\"試合情報\""));
-            assertTrue(rendered.contains("aria-label=\"ビジターチーム成績\""));
-            assertTrue(rendered.contains("aria-label=\"ホームチーム成績\""));
-            assertTrue(rendered.indexOf("aria-label=\"試合情報\"") < rendered.indexOf("<h2>出場選手</h2>"));
-            assertTrue(rendered.indexOf("<h2>出場選手</h2>") < rendered.indexOf("aria-label=\"ビジターチーム成績\""));
-            assertTrue(rendered.indexOf("aria-label=\"ビジターチーム成績\"") < rendered.indexOf("aria-label=\"ホームチーム成績\""));
+            assertTrue(rendered.contains("class=\"app-card game-result\" aria-label=\"試合情報\""));
+            assertTrue(rendered.contains("class=\"app-card game-team-card\" aria-label=\"ビジターチーム成績\""));
+            assertTrue(rendered.contains("class=\"app-card game-team-card\" aria-label=\"ホームチーム成績\""));
+            String[] sections = {"aria-label=\"試合情報\"", "id=\"pitcher-decisions-heading\">投手結果",
+                    "id=\"game-players-heading\">出場選手", "aria-label=\"ビジターチーム成績\"",
+                    "aria-label=\"ホームチーム成績\"", "class=\"game-stat-legend\""};
+            int previous = -1;
+            for (String section : sections) {
+                int position = rendered.indexOf(section);
+                assertTrue(position > previous, section + " の表示順");
+                previous = position;
+            }
+            assertEquals(List.of("AWAY", "HOME", "AWAY", "HOME"),
+                    Pattern.compile("<p class=\"game-side-label\" lang=\"en\">([^<]+)</p>")
+                            .matcher(rendered).results().map(match -> match.group(1)).toList());
+            assertEquals(3, Pattern.compile("class=\"app-card game-decision game-decision-[a-z]+\"")
+                    .matcher(rendered).results().count());
+            assertEquals(1, Pattern.compile("ゴールドの数値：本塁打1本以上・奪三振10個以上")
+                    .matcher(rendered).results().count());
         }
     }
 
-    private MlbTeamPlayers completeLineup(long baseId, String prefix, int stat) {
+    private MlbTeamPlayers completeLineup(long baseId, String prefix, int atBats, Integer homeRuns, Integer strikeOuts) {
         // 両チームを識別できる選手IDと成績を使い、野手・投手の全区分を用意します。
         return new MlbTeamPlayers(
-                List.of(new MlbBatter(baseId, 1, prefix + " Starter", false, 0, stat, 1, 0, 0, 0)),
-                List.of(new MlbBatter(baseId + 1, 1, prefix + " Substitute", true, 1, 1, null, null, null, null)),
-                new MlbPitcher(baseId + 2, prefix + " Starting Pitcher", stat + ".0", 1, 0, 0, 0, 1),
-                List.of(new MlbPitcher(baseId + 3, prefix + " Relief Pitcher", "1.0", 0, 0, 0, 0, stat)),
-                new MlbPitcher(baseId + 4, prefix + " Final Pitcher", "0.2", null, null, null, null, null));
+                List.of(new MlbBatter(baseId, 1, prefix + " Starter", false, 0, atBats, 1, homeRuns, 0, 0)),
+                List.of(new MlbBatter(baseId + 1, 1, prefix + " Substitute", true, 1, 1, null, homeRuns, null, null)),
+                new MlbPitcher(baseId + 2, prefix + " Starting Pitcher", "6.2", 1, 0, 0, 0, strikeOuts),
+                List.of(new MlbPitcher(baseId + 3, prefix + " Relief Pitcher", "1.0", 0, 0, 0, 0, strikeOuts)),
+                new MlbPitcher(baseId + 4, prefix + " Final Pitcher", "0.2", null, null, null, null, strikeOuts));
     }
 
     @ParameterizedTest
-    @ValueSource(ints = {9, 12})
-    void gameDetailKeepsAllElevenTablesAndVariableInnings(int inningCount) throws Exception {
-        // 通常回と延長戦のイニングを動的に用意し、0点と欠損、投手結果、両チームの成績を描画します。
+    @CsvSource({"7, , , false", "9, 0, 9, false", "12, 1, 10, true", "18, 2, 11, true", "9, 0, 0, false"})
+    void gameDetailKeepsAllElevenTablesAndVariableInnings(int inningCount, Integer homeRuns,
+            Integer strikeOuts, boolean highlight) throws Exception {
+        // 短縮試合・通常回・延長戦と、両チームの全成績区分に強調判定の境界値を用意します。
         var innings = java.util.stream.IntStream.rangeClosed(1, inningCount)
                 .mapToObj(number -> new MlbInningScore(number, number == inningCount ? null : 0, 1)).toList();
         when(games.getGameDetail(813024)).thenReturn(new MlbGameDetail(813024,
                 "2026-08-20 10:00:00", 113L, "Away Team", 0, 119L, "Home Team", 1, "Final", "Park",
                 innings, null, 0, 1, null, "Winner", "Loser", "Save",
-                completeLineup(100, "Away", 2), completeLineup(200, "Home", 3)));
+                completeLineup(100, "Away", 2, homeRuns, strikeOuts),
+                completeLineup(200, "Home", 3, homeRuns, strikeOuts)));
         String rendered = html(page("/mlb/game/813024?targetDate=2026-08-20"));
         var regions = Pattern.compile("<div class=\"app-table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"([^\"]+)\"[^>]*>(.*?)</div>",
                 Pattern.DOTALL).matcher(rendered).results().toList();
@@ -727,24 +748,52 @@ class MlbNavigationTests {
                 "ホーム先発投手成績", "ホーム中継ぎ投手成績", "ホーム最終登板投手成績"),
                 regions.stream().map(region -> region.group(1)).toList());
         long[] expectedPlayers = {100, 101, 102, 103, 104, 200, 201, 202, 203, 204};
+        // 各区分で日本語の7列と選手リンクを維持し、対象列のセルだけを強調します。
         for (int index = 0; index < regions.size(); index++) {
             String table = regions.get(index).group(2);
             assertEquals(1, Pattern.compile("<table(?:\\s|>)").matcher(table).results().count());
             if (index > 0) {
                 assertTrue(table.contains("href=\"/mlb/player/" + expectedPlayers[index - 1] + "?"));
+                boolean batting = regions.get(index).group(1).contains("野手");
+                String battingOrder = regions.get(index).group(1).contains("途中出場") ? "打順枠" : "打順";
+                List<String> expectedColumns = batting ? List.of(battingOrder, "選手", "打数", "安打", "本塁打", "四球", "盗塁")
+                        : List.of("選手", "投球回", "被安打", "失点", "自責点", "四球", "奪三振");
+                assertEquals(expectedColumns, Pattern.compile("<th scope=\"col\"[^>]*>([^<]*)</th>")
+                        .matcher(table).results().map(match -> match.group(1)).toList());
+                var cells = Pattern.compile("<td class=\"([^\"]*)\">([^<]*)</td>")
+                        .matcher(table).results().toList();
+                var cell = cells.get(batting ? 3 : 5);
+                assertEquals(highlight ? "app-table-number game-stat-highlight" : "app-table-number", cell.group(1));
+                assertEquals(java.util.Objects.toString(batting ? homeRuns : strikeOuts, "-"), cell.group(2));
+                assertEquals(highlight ? 1 : 0, cells.stream().filter(value -> value.group(1).contains("game-stat-highlight")).count());
             }
         }
-        assertEquals(inningCount + 4, Pattern.compile("<th scope=\"col\"").matcher(regions.getFirst().group(2)).results().count());
-        assertTrue(regions.getFirst().group(2).contains(">" + inningCount + "</th>"));
-        assertTrue(regions.getFirst().group(2).contains(">0</td>"));
-        assertTrue(regions.getFirst().group(2).contains(">-</td>"));
+        // スコアボードの全イニング、合計欄の0と欠損、投手結果を確認します。
+        String scoreboard = regions.getFirst().group(2);
+        assertTrue(scoreboard.contains("class=\"app-table game-scoreboard\""));
+        var expectedScoreHeaders = new java.util.ArrayList<>(List.of("チーム名"));
+        java.util.stream.IntStream.rangeClosed(1, inningCount).mapToObj(String::valueOf).forEach(expectedScoreHeaders::add);
+        expectedScoreHeaders.addAll(List.of("R", "H", "E"));
+        assertEquals(expectedScoreHeaders, Pattern.compile("<th scope=\"col\"[^>]*>([^<]*)</th>")
+                .matcher(scoreboard).results().map(match -> match.group(1)).toList());
+        assertTrue(scoreboard.contains("class=\"app-table-center\">0</td>"));
+        assertTrue(scoreboard.contains("class=\"app-table-center\">-</td>"));
+        assertEquals(List.of("0", "-", "0", "1", "1", "-"), Pattern.compile("<td class=\"total app-table-number\">([^<]*)</td>")
+                .matcher(scoreboard).results().map(match -> match.group(1)).toList());
         assertTrue(regions.get(1).group(2).contains(">2</td>"));
         assertTrue(regions.get(6).group(2).contains(">3</td>"));
-        assertTrue(regions.get(3).group(2).contains(">2.0</td>"));
-        assertTrue(regions.get(8).group(2).contains(">3.0</td>"));
-        assertTrue(rendered.contains("勝利投手：<span>Winner</span>"));
-        assertTrue(rendered.contains("敗戦投手：<span>Loser</span>"));
-        assertTrue(rendered.contains("セーブ：<span>Save</span>"));
+        assertTrue(regions.get(3).group(2).contains(">6.2</td>"));
+        assertTrue(regions.get(8).group(2).contains(">6.2</td>"));
+        assertEquals(List.of("Winner", "Loser", "Save"),
+                Pattern.compile("<dd>([^<]*)</dd>").matcher(rendered).results().map(match -> match.group(1)).toList());
+        assertEquals(List.of("勝利投手", "敗戦投手", "セーブ"),
+                Pattern.compile("<dt>([^<]*)</dt>").matcher(rendered).results().map(match -> match.group(1)).toList());
+        assertTrue(rendered.contains("<span class=\"app-status app-status-final\">終了</span>"));
+        assertEquals(List.of("0", "1"),
+                Pattern.compile("<span class=\"game-score\">([^<]*)</span>").matcher(rendered).results().map(match -> match.group(1)).toList());
+        assertEquals(List.of("Away Team", "Home Team"),
+                Pattern.compile("<p class=\"game-team-name\">\\s*<a[^>]*>([^<]*)</a>")
+                        .matcher(rendered).results().map(match -> match.group(1)).toList());
         assertTrue(rendered.contains("開始日時：<span>2026-08-20 10:00:00</span> JST"));
         assertEquals(6, links(rendered, "/mlb/team/").size());
         assertEquals(10, links(rendered, "/mlb/player/").size());
@@ -762,13 +811,54 @@ class MlbNavigationTests {
         assertTrue(rendered.contains("イニング別スコアはまだありません。"));
         assertTrue(rendered.contains("<span>Away Team</span>"));
         assertTrue(rendered.contains("<span>Home Team</span>"));
-        assertTrue(rendered.contains("class=\"score\">-</span>"));
+        assertEquals(List.of("-", "-"),
+                Pattern.compile("<span class=\"game-score\">([^<]*)</span>").matcher(rendered).results().map(match -> match.group(1)).toList());
+        assertEquals(List.of("-", "-", "-"),
+                Pattern.compile("<dd>([^<]*)</dd>").matcher(rendered).results().map(match -> match.group(1)).toList());
+        assertTrue(rendered.contains("<span class=\"app-status app-status-unknown\">Preview</span>"));
         assertTrue(rendered.contains("<p>-</p>"));
+        assertFalse(rendered.contains("<h5>途中出場</h5>"));
         assertFalse(rendered.contains("<table"));
         assertFalse(rendered.contains("class=\"app-table-scroll\""));
         assertTrue(links(rendered, "/mlb/team/").isEmpty());
         assertTrue(links(rendered, "/mlb/player/").isEmpty());
         assertOnlyReturn(rendered, "← 試合一覧へ戻る", "/mlb");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "In Progress, 試合中, app-status-live",
+        "Scheduled, 開始前, app-status-scheduled",
+        "<b>Review</b>, &lt;b&gt;Review&lt;/b&gt;, app-status-unknown",
+        ", -, app-status-unknown"
+    })
+    void gameDetailRendersStatusThroughSharedFragment(String statusValue, String label, String cssClass) throws Exception {
+        // 開始前や試合中の状態と未定義文字列を渡し、共通Fragmentが安全に表示することを確認します。
+        var empty = new MlbTeamPlayers(List.of(), List.of(), null, List.of(), null);
+        when(games.getGameDetail(813024)).thenReturn(new MlbGameDetail(813024,
+                "2026-08-20 10:00:00", null, "Away Team", null, null, "Home Team", null,
+                statusValue, "-", List.of(), null, null, null, null, "-", "-", "-", empty, empty));
+        String rendered = html(page("/mlb/game/813024"));
+        assertTrue(rendered.contains("<span class=\"app-status " + cssClass + "\">" + label + "</span>"));
+        assertFalse(rendered.contains("<b>Review</b>"));
+    }
+
+    @Test
+    void gameDetailShowsOnlyTablesWithAvailableStats() throws Exception {
+        // Awayに先発野手、Homeに先発投手だけがいる試合で、両カードと2つの成績表を維持します。
+        var away = new MlbTeamPlayers(List.of(new MlbBatter(1, 1, "Batter", false, 0, 1, 1, 0, 0, 0)),
+                List.of(), null, List.of(), null);
+        var home = new MlbTeamPlayers(List.of(), List.of(), new MlbPitcher(2, "Pitcher", "1.0", 0, 0, 0, 0, 0),
+                List.of(), null);
+        when(games.getGameDetail(813024)).thenReturn(new MlbGameDetail(813024,
+                "2026-08-20 10:00:00", 113L, "Away Team", null, 119L, "Home Team", null,
+                "In Progress", "Park", List.of(), null, null, null, null, "-", "-", "-", away, home));
+        String rendered = html(page("/mlb/game/813024"));
+        assertEquals(List.of("ビジター先発野手成績", "ホーム先発投手成績"),
+                Pattern.compile("<div class=\"app-table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"([^\"]+)\"")
+                        .matcher(rendered).results().map(match -> match.group(1)).toList());
+        assertEquals(2, Pattern.compile("<table(?:\\s|>)").matcher(rendered).results().count());
+        assertFalse(rendered.contains("<h5>途中出場</h5>"));
     }
 
     @ParameterizedTest

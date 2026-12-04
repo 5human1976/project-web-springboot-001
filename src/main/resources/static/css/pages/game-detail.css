@@ -1,0 +1,163 @@
+/* 試合結果を濃色でまとめ、チーム名が折り返しても得点を同じ高さに配置します。 */
+.game-detail-content { container: game-detail / inline-size; }
+
+.game-result {
+    --game-score-divider: #38536F;
+    --game-score-alt-row: #233D59;
+    --game-score-size: 48px;
+    --game-score-line-height: 1.15;
+    background: var(--app-header-bg);
+    border-color: var(--game-score-divider);
+    color: var(--app-active-text);
+}
+
+.game-result-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-sm);
+    color: var(--app-sidebar-text);
+}
+
+.game-result .game-result-meta > p,
+.game-result .game-team > p { margin: 0; }
+
+.game-result-context {
+    margin-block: var(--app-space-md);
+    text-align: center;
+    color: var(--app-sidebar-text);
+}
+
+.game-result-context .game-date {
+    color: var(--app-active-text);
+    font-weight: 600;
+}
+
+.game-matchup {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: var(--app-space-sm);
+    max-width: 52rem;
+    margin: 0 auto var(--app-space);
+    padding-block: var(--app-space-md);
+    border-block: 1px solid var(--game-score-divider);
+    text-align: center;
+}
+
+.game-team {
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    align-items: center;
+    gap: var(--app-space-xs);
+    min-width: 0;
+}
+
+.game-side-label {
+    color: var(--app-sidebar-text);
+    font-size: var(--app-font-size-small);
+    font-weight: 600;
+    letter-spacing: .08em;
+}
+
+.game-team-name {
+    font-size: var(--app-font-size-h2);
+    line-height: var(--app-heading-line-height);
+    font-weight: 700;
+}
+
+.game-score {
+    font-size: var(--game-score-size);
+    line-height: var(--game-score-line-height);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.game-result .game-versus {
+    align-self: end;
+    margin: 0;
+    color: var(--app-sidebar-text);
+    font-size: var(--app-font-size-h3);
+    line-height: calc(var(--game-score-size) * var(--game-score-line-height));
+}
+
+/* 濃色の試合結果とチーム見出しに限り、リンクとフォーカスを明るく表示します。 */
+.game-result .app-link,
+.game-team-heading .app-link { color: var(--app-active-text); }
+.game-result .app-link:hover,
+.game-team-heading .app-link:hover { color: var(--app-sidebar-text); }
+.game-result .app-link:focus-visible,
+.game-team-heading .app-link:focus-visible,
+.game-result .app-table-scroll:focus-visible { outline-color: var(--app-focus); }
+
+/* 可変イニングの表にだけ濃色を適用し、合計列は背景と太字で区別します。 */
+.game-scoreboard,
+.game-team-card .app-table { width: 100%; }
+
+.game-scoreboard :is(th, td) { border-color: var(--game-score-divider); }
+.game-scoreboard thead th { background: var(--app-nav-hover-bg); }
+.game-scoreboard tbody tr:nth-child(odd) { background: var(--app-sidebar-bg); }
+.game-scoreboard tbody tr:nth-child(even) { background: var(--game-score-alt-row); }
+.game-scoreboard tbody tr:hover { background: var(--app-nav-hover-bg); }
+.game-scoreboard :is(thead, tbody) .total {
+    background: var(--game-score-divider);
+    font-weight: 700;
+}
+
+.game-result .app-empty {
+    background: var(--game-score-alt-row);
+    color: var(--app-sidebar-text);
+}
+
+.game-scoreboard-legend,
+.game-stat-legend { font-size: var(--app-font-size-small); }
+.game-scoreboard-legend { color: var(--app-sidebar-text); }
+.game-stat-legend { color: var(--app-muted); }
+
+/* 投手結果と出場選手は、メイン領域内の利用可能幅で列数を切り替えます。 */
+.game-pitcher-decisions,
+.game-players { margin-top: var(--app-space); }
+
+.game-decision-grid,
+.game-player-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--app-card-gap);
+}
+
+.game-decision-grid { margin: 0; }
+
+@container game-detail (min-width: 580px) {
+    .game-decision-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@container game-detail (min-width: 1200px) {
+    .game-player-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.game-decision { background: var(--game-decision-bg); }
+.game-decision dt { color: var(--game-decision-label); font-weight: 700; }
+.game-decision dd { margin: var(--app-space-xs) 0 0; }
+.game-decision-winner { --game-decision-label: #24613F; --game-decision-bg: #E5F3EA; }
+.game-decision-loser { --game-decision-label: var(--app-error-text); --game-decision-bg: var(--app-error-bg); }
+.game-decision-save { --game-decision-label: var(--app-accent); --game-decision-bg: var(--app-table-hover-bg); }
+
+.game-team-heading {
+    padding: var(--app-space-sm) var(--app-nav-space);
+    border-radius: var(--app-control-radius);
+    color: var(--app-active-text);
+    background: var(--app-header-bg);
+}
+
+.game-team-heading .game-side-label { margin: 0 0 var(--app-space-xs); }
+.game-team-heading h3 { margin: 0; }
+
+/* 該当する数値セルだけを強調し、行をホバーしても色を維持します。 */
+.game-team-card .game-stat-highlight {
+    background: #FFF0C6;
+    color: #805510;
+    font-weight: 700;
+}
+
+.app-main > .app-button-secondary { margin-top: var(--app-space); }

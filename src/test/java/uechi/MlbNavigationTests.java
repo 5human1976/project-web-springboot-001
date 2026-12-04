@@ -800,10 +800,11 @@ class MlbNavigationTests {
     }
 
     @ParameterizedTest
-    @CsvSource({"7, , , false", "9, 0, 9, false", "12, 1, 10, true", "18, 2, 11, true", "9, 0, 0, false"})
+    @CsvSource({"7, , , false, false", "9, 0, 9, false, false", "9, 1, 9, true, false", "12, 0, 10, false, true",
+            "18, 2, 11, true, true", "9, , , false, false"})
     void gameDetailKeepsAllElevenTablesAndVariableInnings(int inningCount, Integer homeRuns,
-            Integer strikeOuts, boolean highlight) throws Exception {
-        // 短縮試合・通常回・延長戦と、両チームの全成績区分に強調判定の境界値を用意します。
+            Integer strikeOuts, boolean homeRunHighlight, boolean strikeOutHighlight) throws Exception {
+        // 短縮試合・通常回・延長戦と、本塁打・奪三振の独立した強調境界値を用意します。
         var innings = java.util.stream.IntStream.rangeClosed(1, inningCount)
                 .mapToObj(number -> new MlbInningScore(number, number == inningCount ? null : 0, 1)).toList();
         when(games.getGameDetail(813024)).thenReturn(new MlbGameDetail(813024,
@@ -837,9 +838,11 @@ class MlbNavigationTests {
                 var cells = Pattern.compile("<td class=\"([^\"]*)\">([^<]*)</td>")
                         .matcher(table).results().toList();
                 var cell = cells.get(batting ? 3 : 5);
-                assertEquals(highlight ? "app-table-number game-stat-highlight" : "app-table-number", cell.group(1));
+                boolean highlighted = batting ? homeRunHighlight : strikeOutHighlight;
+                assertEquals(highlighted ? "app-table-number game-stat-highlight" : "app-table-number", cell.group(1));
                 assertEquals(java.util.Objects.toString(batting ? homeRuns : strikeOuts, "-"), cell.group(2));
-                assertEquals(highlight ? 1 : 0, cells.stream().filter(value -> value.group(1).contains("game-stat-highlight")).count());
+                assertEquals(highlighted ? 1 : 0,
+                        cells.stream().filter(value -> value.group(1).contains("game-stat-highlight")).count());
             }
         }
         // スコアボードの全イニング、合計欄の0と欠損、投手結果を確認します。

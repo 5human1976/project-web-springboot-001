@@ -126,7 +126,8 @@ class MlbNavigationTests {
         String rendered = html(result);
         assertSeasonForm(rendered, 2025);
         assertTrue(rendered.contains("対応している年度を選択してください。"));
-        assertFalse(rendered.contains("年 ポストシーズン"));
+        assertTrue(rendered.contains("<span>2025</span>年 ポストシーズン"));
+        assertFalse(rendered.contains("class=\"app-card postseason-bracket\""));
         assertOnlyReturn(rendered, "← 試合一覧へ戻る", "/mlb");
         verifyNoInteractions(postseason, games, standings, players, teams);
     }
@@ -142,6 +143,8 @@ class MlbNavigationTests {
         String rendered = html(result);
         assertSeasonForm(rendered, year);
         assertTrue(rendered.contains("MLBポストシーズン情報の取得に失敗しました。"));
+        assertFalse(rendered.contains("class=\"app-card postseason-bracket\""));
+        assertFalse(rendered.contains("<table"));
         assertOnlyReturn(rendered, "← 試合一覧へ戻る", "/mlb");
         verify(postseason).getPostseasonSeries(year);
         verifyNoMoreInteractions(postseason);
@@ -166,6 +169,34 @@ class MlbNavigationTests {
         assertTrue(rendered.contains("3勝</span>"));
         assertTrue(rendered.contains("シリーズ勝者：<span>" + (uncertain ? "未確定" : "Los Angeles Dodgers") + "</span>"));
         assertEquals(uncertain, rendered.contains("確認済みの勝数です。"));
+        assertEquals(uncertain, rendered.contains("勝者未確定<span>（確認済み勝数）</span>"));
+        assertEquals(!uncertain, rendered.contains("postseason-match-team postseason-team-winner"));
+        assertEquals(!uncertain, rendered.contains("WORLD SERIES CHAMPION</h2>"));
+        assertEquals(uncertain, rendered.contains(">ワールドシリーズ優勝チーム</h2>"));
+    }
+
+    @Test
+    void postseasonKeepsUnplacedSeriesAndEscapesUnknownGameStatus() throws Exception {
+        // 分類不能なシリーズにも、取得できた試合と状態を表示します。
+        var unknownGame = new MlbPostseasonGame(813024, 1, "2025-10-01T01:00:00Z",
+                "2025-10-01 10:00", "<b>Other</b>", 113L, "Away", 0, 119L, "Home", null);
+        var postponedGame = new MlbPostseasonGame(813025, 2, "2025-10-02T01:00:00Z",
+                "2025-10-02 10:00", "Postponed", 113L, "Away", null, 119L, "Home", null);
+        var unknown = new MlbPostseasonSeries(2025, "X_1", "X", "UNKNOWN", "Other",
+                113L, "Away", 119L, "Home", List.of(unknownGame, postponedGame));
+        when(postseason.getPostseasonSeries(2025)).thenReturn(List.of(unknown));
+        String rendered = html(page("/mlb/postseason"));
+
+        // 未配置の説明、スコアの0・欠損、状態のエスケープと既存詳細リンクを確認します。
+        assertTrue(rendered.contains("トーナメント表に配置できないシリーズです。"));
+        assertTrue(rendered.contains("分類不明</span>"));
+        assertFalse(rendered.contains("class=\"postseason-bracket-grid\""));
+        assertTrue(Pattern.compile("<span>0</span>\\s*−\\s*<span>-</span>").matcher(rendered).find());
+        assertTrue(rendered.contains("<span class=\"app-status app-status-unknown\">&lt;b&gt;Other&lt;/b&gt;</span>"));
+        assertFalse(rendered.contains("<b>Other</b>"));
+        assertTrue(rendered.contains("<span class=\"app-status app-status-delayed\">延期</span>"));
+        assertEquals(List.of(postseasonGame(2025), "/mlb/game/813025?from=postseason&postseasonSeason=2025"),
+                links(rendered, "/mlb/game/"));
     }
 
     @ParameterizedTest
@@ -774,7 +805,7 @@ class MlbNavigationTests {
     private void assertSeasonForm(String html, int year) {
         // GETフォーム・降順の5選択肢・単一の選択状態・フォーム直下の補足文を確認します。
         assertPostseasonLayout(html);
-        assertTrue(Pattern.compile("<form method=\"get\" action=\"/mlb/postseason\"[^>]*>").matcher(html).find());
+        assertTrue(html.contains("<form method=\"get\" action=\"/mlb/postseason\" class=\"postseason-season-form\">"));
         assertTrue(html.contains("<label for=\"season\" class=\"app-form-label\">対象年度</label>"));
         assertTrue(html.contains("<select id=\"season\" name=\"season\""
                 + " aria-describedby=\"season-note\" class=\"app-select\">"));
@@ -791,7 +822,9 @@ class MlbNavigationTests {
     private void assertPostseasonLayout(String rendered) {
         // 正常・空・エラーのいずれでも共通部品を展開し、ポストシーズンだけを選択状態にします。
         assertTrue(rendered.contains("<body class=\"app-layout\">"));
-        assertTrue(rendered.contains("<link rel=\"stylesheet\" href=\"/css/layout.css\">"));
+        assertTrue(Pattern.compile("<link rel=\"stylesheet\" href=\"/css/layout\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/components\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/pages/postseason\\.css\">").matcher(rendered).find());
         assertTrue(rendered.contains("<header class=\"app-header\">"));
         assertTrue(rendered.contains(">MLB DATA HUB</span>"));
         assertTrue(rendered.contains(">BASEBALL INFORMATION</span>"));
@@ -814,6 +847,7 @@ class MlbNavigationTests {
         String rendered = html(page("/mlb/postseason?season=2024"));
         assertSeasonForm(rendered, 2024);
         assertTrue(rendered.contains("ポストシーズンの試合情報がありません。"));
+        assertFalse(rendered.contains("class=\"app-card postseason-bracket\""));
         assertFalse(rendered.contains("class=\"app-card postseason-series\""));
         assertFalse(rendered.contains("<table"));
     }
@@ -834,12 +868,14 @@ class MlbNavigationTests {
                 org.mockito.ArgumentMatchers.<java.net.http.HttpResponse.BodyHandler<String>>any())).thenReturn(response);
         var parsed = new MlbPostseasonService(client, new tools.jackson.databind.json.JsonMapper()).getPostseasonSeries(year);
         when(postseason.getPostseasonSeries(year)).thenReturn(parsed);
-        String rendered = html(page("/mlb/postseason?season=" + year));
+        var result = page("/mlb/postseason?season=" + year);
+        String rendered = html(result);
         assertSeasonForm(rendered, year);
 
         // 11カード・7列・年度別試合数・単一の詳細リンク・55シリーズの勝者表示を維持します。
         assertEquals(11, Pattern.compile("class=\"app-card postseason-series\"").matcher(rendered).results().count());
         assertEquals(77, Pattern.compile("<th scope=\"col\"").matcher(rendered).results().count());
+        assertEquals(11, Pattern.compile(">日時（JST）</th>").matcher(rendered).results().count());
         assertEquals(11, Pattern.compile("class=\"app-table-scroll\" tabindex=\"0\" role=\"region\"")
                 .matcher(rendered).results().count());
         var detailLinks = links(rendered, "/mlb/game/");
@@ -863,6 +899,40 @@ class MlbNavigationTests {
         }
         assertEquals(11, parsed.stream().filter(MlbPostseasonSeries::isWinnerConfirmed).count());
         assertFalse(rendered.contains("確認済みの勝数です。"));
+
+        // 各カードの勝者が既存モデルと一致し、接続線が次ラウンドの参加枠を示すことを確認します。
+        var bracket = (MlbPostseasonBracket) result.getModelAndView().getModel().get("bracket");
+        assertEquals(11, bracket.cards().size());
+        assertEquals(11, Pattern.compile("class=\"postseason-match(?: postseason-match-ws)?\"").matcher(rendered).results().count());
+        assertEquals(11, Pattern.compile("class=\"postseason-match-team postseason-team-winner\"").matcher(rendered).results().count());
+        assertTrue(rendered.contains("<span class=\"app-status app-status-final\">終了</span>"));
+        assertTrue(bracket.unplaced().isEmpty());
+        assertEquals(10, bracket.connections().size());
+        assertEquals(10, Pattern.compile("class=\"postseason-connector\"").matcher(rendered).results().count());
+        assertEquals(10, bracket.connections().stream().map(link -> link.source().series()).distinct().count());
+        assertEquals(java.util.Map.of("F_1", "D_2", "F_2", "D_1", "D_1", "L_1", "D_2", "L_1", "L_1", "W_1",
+                        "F_3", "D_4", "F_4", "D_3", "D_3", "L_2", "D_4", "L_2", "L_2", "W_1"),
+                bracket.connections().stream().collect(java.util.stream.Collectors.toMap(
+                        link -> link.source().series().getApiSeriesId(), link -> link.target().series().getApiSeriesId())));
+        for (var card : bracket.cards()) {
+            assertEquals(card.series().getWinnerTeamId(), card.winnerId());
+        }
+        for (var link : bracket.connections()) {
+            var source = link.source().series();
+            var target = link.target().series();
+            String nextRound = java.util.Map.of("F", "D", "D", "L", "L", "W").get(source.getGameType());
+            assertEquals(nextRound, target.getGameType());
+            assertEquals("W".equals(nextRound) ? "WS" : source.getLeagueCode(), target.getLeagueCode());
+            assertEquals(year, source.getSeason());
+            assertEquals(year, target.getSeason());
+            assertTrue(source.getWinnerTeamId().equals(target.getTeam1Id())
+                    || source.getWinnerTeamId().equals(target.getTeam2Id()));
+            assertTrue(rendered.contains("data-from=\"" + source.getApiSeriesId()
+                    + "\" data-to=\"" + target.getApiSeriesId() + "\""));
+        }
+        var worldSeries = parsed.stream().filter(series -> "WS".equals(series.getLeagueCode())).findFirst().orElseThrow();
+        assertEquals(worldSeries.getWinnerTeamName(), bracket.championName());
+        assertTrue(rendered.contains("class=\"postseason-champion-name\">" + bracket.championName() + "</p>"));
     }
 
     private void assertOnlyReturn(String html, String label, String url) {

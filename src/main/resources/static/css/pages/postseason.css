@@ -1,0 +1,149 @@
+/* 年度選択を横並びにし、狭い画面では折り返します。 */
+.postseason-season-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-nav-space);
+}
+
+.postseason-season-form > p { margin: 0; }
+
+/* 対戦カードと接続線を同じグリッドに置き、横幅不足は表の領域内で吸収します。 */
+.postseason-bracket-grid {
+    --postseason-card-width: 160px;
+    --postseason-connector-width: var(--app-space);
+    display: grid;
+    min-width: calc(7 * var(--postseason-card-width) + 6 * var(--postseason-connector-width));
+    grid-template-columns: repeat(6, minmax(var(--postseason-card-width), 1fr) var(--postseason-connector-width))
+        minmax(var(--postseason-card-width), 1fr);
+    grid-template-rows: auto auto repeat(2, minmax(0, 1fr));
+}
+
+.postseason-scroll-hint,
+.postseason-round-legend {
+    color: var(--app-muted);
+    font-size: var(--app-font-size-small);
+}
+
+.postseason-league-label {
+    grid-row: 1;
+    color: var(--app-active-text);
+    padding: var(--app-space-xs) var(--app-space-sm);
+    border-radius: var(--app-control-radius);
+    text-align: center;
+    font-weight: 700;
+}
+
+.postseason-league-al {
+    grid-column: 1 / 6;
+    background: var(--app-error-text);
+}
+
+.postseason-league-nl {
+    grid-column: 9 / 14;
+    background: var(--app-accent);
+}
+
+.postseason-round-label {
+    grid-column: var(--bracket-column);
+    grid-row: 2;
+    padding: var(--app-space-xs);
+    border-radius: var(--app-control-radius);
+    background: var(--app-header-bg);
+    color: var(--app-active-text);
+    text-align: center;
+    font-weight: 700;
+}
+
+/* カードの高さが変わっても、行の中心と接続線の端点をそろえます。 */
+.postseason-match {
+    grid-column: var(--bracket-column);
+    grid-row: var(--bracket-row) / span var(--bracket-row-span);
+    align-self: center;
+    min-width: 0;
+    margin-block: var(--app-space-xs);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-control-radius);
+    overflow: hidden;
+    background: var(--app-card-bg);
+}
+
+.postseason-match-ws { border-color: #A37725; }
+
+.postseason-match-teams {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.postseason-match-team {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--app-space-sm);
+    padding: var(--app-space-sm);
+    overflow-wrap: anywhere;
+}
+
+.postseason-match-team + .postseason-match-team { border-top: 1px solid var(--app-border); }
+
+.postseason-team-winner {
+    background: var(--app-table-hover-bg);
+    font-weight: 700;
+}
+
+.postseason-team-winner small {
+    display: inline-block;
+    color: var(--app-accent);
+}
+
+.postseason-team-wins {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.postseason-match .postseason-match-note {
+    margin: 0;
+    padding: var(--app-space-xs) var(--app-space-sm);
+    border-top: 1px solid var(--app-border);
+    color: var(--app-muted);
+    font-size: var(--app-font-size-small);
+}
+
+.postseason-connector {
+    position: relative;
+    grid-column: var(--bracket-column);
+    grid-row: 3 / span 2;
+}
+
+.postseason-connector svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.postseason-connector polyline {
+    fill: none;
+    stroke: var(--app-accent);
+    stroke-width: 2px;
+    vector-effect: non-scaling-stroke;
+}
+
+/* 確定したワールドシリーズ優勝を強調し、試合一覧には共通の表を使います。 */
+.postseason-champion-confirmed {
+    border-color: #A37725;
+    border-top-width: 3px;
+    text-align: center;
+}
+
+.postseason-champion-confirmed .postseason-champion-name {
+    font-size: var(--app-font-size-h1);
+    font-weight: 700;
+}
+
+.postseason-series .app-table { width: 100%; }
+
+.app-main > .app-button-secondary { margin-top: var(--app-space); }

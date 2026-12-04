@@ -6,9 +6,7 @@
     <title>MLB ポストシーズン</title>
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <link rel="stylesheet" th:href="@{/css/components.css}">
-    <style>
-        .app-main > .app-button-secondary { margin-top: var(--app-space); }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/pages/postseason.css}">
 </head>
 <body class="app-layout">
 <header th:replace="~{fragments/header :: header}"></header>
@@ -16,20 +14,81 @@
 <main class="app-main" id="main-content" tabindex="0">
     <h1>MLB ポストシーズン</h1>
     <section class="app-card" aria-label="年度選択">
-        <form method="get" th:action="@{/mlb/postseason}">
+        <form method="get" th:action="@{/mlb/postseason}" class="postseason-season-form">
             <label for="season" class="app-form-label">対象年度</label>
             <select id="season" name="season" aria-describedby="season-note" class="app-select">
                 <option th:each="year : ${seasonOptions}" th:value="${year}"
                         th:selected="${year == season}" th:text="${year + '年'}"></option>
             </select>
             <button type="submit" class="app-button app-button-primary">表示</button>
+            <p><span th:text="${season}"></span>年 ポストシーズン</p>
         </form>
         <p id="season-note">2021年以前の年度は未実装です。</p>
         <p th:if="${errorMessage != null}" th:text="${errorMessage}" class="app-alert app-alert-error" role="alert"></p>
-        <p th:if="${series != null}"><span th:text="${season}"></span>年 ポストシーズン</p>
     </section>
     <th:block th:if="${series != null}">
         <p th:if="${#lists.isEmpty(series)}" class="app-empty">ポストシーズンの試合情報がありません。</p>
+        <th:block th:unless="${#lists.isEmpty(series)}">
+            <section class="app-card postseason-bracket" aria-labelledby="bracket-heading">
+                <h2 id="bracket-heading">トーナメント表</h2>
+                <th:block th:unless="${#lists.isEmpty(bracket.cards)}">
+                    <p class="postseason-scroll-hint" id="postseason-scroll-hint">表が収まらない場合は、表の中を左右にスクロールできます。</p>
+                    <div class="app-table-scroll postseason-bracket-scroll" tabindex="0" role="region"
+                         aria-label="ポストシーズントーナメント表" aria-describedby="postseason-scroll-hint">
+                        <div class="postseason-bracket-grid">
+                            <p class="postseason-league-label postseason-league-al" lang="en">AMERICAN LEAGUE</p>
+                            <p class="postseason-league-label postseason-league-nl" lang="en">NATIONAL LEAGUE</p>
+                            <p class="postseason-round-label"
+                               th:each="round, position : ${ {'WC', 'DS', 'CS', 'WS', 'CS', 'DS', 'WC'} }"
+                               th:style="|--bracket-column: ${2 * position.index + 1}|"
+                               th:text="${round}"></p>
+                            <article class="postseason-match" th:each="card : ${bracket.cards}"
+                                     th:classappend="${card.series.leagueCode == 'WS' ? 'postseason-match-ws' : null}"
+                                     th:style="|--bracket-column: ${card.column}; --bracket-row: ${card.row}; --bracket-row-span: ${card.rowSpan}|"
+                                     th:attr="data-series=${card.series.apiSeriesId}, data-league=${card.series.leagueCode}, data-round=${card.series.gameType}"
+                                     th:aria-label="${card.series.seriesDescription}">
+                                <ul class="postseason-match-teams" role="list">
+                                    <li class="postseason-match-team" th:each="side : ${ {1, 2} }"
+                                        th:with="teamId=${side == 1 ? card.series.team1Id : card.series.team2Id},
+                                                 teamName=${side == 1 ? card.series.team1Name : card.series.team2Name},
+                                                 wins=${side == 1 ? card.series.team1Wins : card.series.team2Wins},
+                                                 winner=${card.winnerId != null and card.winnerId == teamId}"
+                                        th:classappend="${winner ? 'postseason-team-winner' : null}">
+                                        <span>
+                                            <span th:text="${#strings.isEmpty(teamName) ? '-' : teamName}"></span>
+                                            <small th:if="${winner}">勝者</small>
+                                        </span>
+                                        <span class="postseason-team-wins" th:aria-label="${wins + '勝'}" th:text="${wins}"></span>
+                                    </li>
+                                </ul>
+                                <p class="postseason-match-note" th:if="${card.winnerId == null}">
+                                    勝者未確定<span th:if="${card.series.resultsUncertain}">（確認済み勝数）</span>
+                                </p>
+                            </article>
+                            <div class="postseason-connector" th:each="line : ${bracket.connections}" aria-hidden="true"
+                                 th:style="|--bracket-column: ${line.column}|"
+                                 th:attr="data-from=${line.source.series.apiSeriesId}, data-to=${line.target.series.apiSeriesId}">
+                                <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false">
+                                    <polyline th:attr="points=${line.points}"></polyline>
+                                </svg>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="postseason-round-legend">WC：ワイルドカードシリーズ ／ DS：ディビジョンシリーズ ／ CS：リーグチャンピオンシップシリーズ ／ WS：ワールドシリーズ</p>
+                </th:block>
+                <p class="app-empty" th:unless="${#lists.isEmpty(bracket.unplaced)}">
+                    トーナメント表に配置できないシリーズは、下の試合一覧で確認できます。
+                </p>
+            </section>
+            <section class="app-card postseason-champion" aria-labelledby="champion-heading"
+                     th:classappend="${bracket.championName != null ? 'postseason-champion-confirmed' : null}">
+                <h2 id="champion-heading" lang="en" th:if="${bracket.championName != null}">WORLD SERIES CHAMPION</h2>
+                <h2 id="champion-heading" th:unless="${bracket.championName != null}">ワールドシリーズ優勝チーム</h2>
+                <p class="postseason-champion-name" th:if="${bracket.championName != null}" th:text="${bracket.championName}"></p>
+                <p th:if="${bracket.championName != null}" th:text="${season + '年 ワールドシリーズ優勝'}"></p>
+                <p th:unless="${bracket.championName != null}">未確定</p>
+            </section>
+        </th:block>
         <section class="app-card postseason-series" th:each="matchup : ${series}">
             <h2 th:switch="${matchup.leagueCode}">
                 <span th:case="'AL'">アメリカンリーグ</span>
@@ -38,6 +97,7 @@
                 <span th:case="*">分類不明</span>
             </h2>
             <h3 th:text="${matchup.seriesDescription}"></h3>
+            <p th:if="${#lists.contains(bracket.unplaced, matchup)}">トーナメント表に配置できないシリーズです。</p>
             <p class="series-record"><span th:text="${matchup.team1Name}"></span>
                 <span th:text="${matchup.team1Wins + '勝'}"></span> VS
                 <span th:text="${matchup.team2Name}"></span>
@@ -50,7 +110,7 @@
                  th:unless="${#lists.isEmpty(matchup.games)}">
                 <table class="app-table">
                     <thead>
-                    <tr><th scope="col" class="app-table-center">第何戦</th><th scope="col" class="app-table-center">日本日時（JST）</th>
+                    <tr><th scope="col" class="app-table-center">第何戦</th><th scope="col" class="app-table-center">日時（JST）</th>
                         <th scope="col">Away</th><th scope="col" class="app-table-center">得点</th><th scope="col">Home</th><th scope="col" class="app-table-center">状態</th>
                         <th scope="col" class="app-table-center">詳細</th></tr>
                     </thead>
@@ -62,7 +122,7 @@
                         <td class="app-table-center"><span th:text="${game.awayScore != null ? game.awayScore : '-'}"></span>
                             − <span th:text="${game.homeScore != null ? game.homeScore : '-'}"></span></td>
                         <td class="team-name" th:text="${game.homeTeamName}"></td>
-                        <td class="app-table-center"><span class="app-status" th:text="${game.status}"></span></td>
+                        <td class="app-table-center"><span th:replace="~{fragments/game-status :: status(${game.status})}"></span></td>
                         <td class="app-table-center"><a th:href="@{/mlb/game/{gamePk}(gamePk=${game.gamePk}, from=postseason, postseasonSeason=${season})}" class="app-button app-button-small">詳細</a></td>
                     </tr>
                     </tbody>

@@ -23,10 +23,10 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * 対象日の試合一覧や指定された試合の詳細情報を取得し、Thymeleafの画面に渡します。
  * 選手詳細画面にはプロフィールと元のチームや試合へ戻るための情報を渡します。
  * 順位表画面では指定年度を検証し、年度別の地区順位と年度の選択肢を渡します。
- * ポストシーズン画面では対応年度を検証し、詳細画面との往復で選択年度を保持します。
+ * ポストシーズン画面では対応年度を検証してトーナメントの表示情報を渡し、詳細画面との往復で選択年度を保持します。
  *
  * 【作成日】2026-10-21
- * 【最終更新日】2026-12-01
+ * 【最終更新日】2026-12-04
  *
  * @author masa
  * @version 1.0
@@ -333,8 +333,10 @@ public class MlbController {
         // 検証済みの年度を設定し、取得失敗時にも選択状態を保持します。
         model.addAttribute("season", selectedSeason);
         try {
-            // 表示順に整えたシリーズ一覧を取得し、空結果も正常として扱います。
-            model.addAttribute("series", mlbPostseasonService.getPostseasonSeries(selectedSeason));
+            // 取得済みシリーズ一覧と、集計結果に基づくトーナメントの配置を画面へ渡します。
+            List<MlbPostseasonSeries> series = mlbPostseasonService.getPostseasonSeries(selectedSeason);
+            model.addAttribute("series", series);
+            model.addAttribute("bracket", MlbPostseasonBracketBuilder.build(selectedSeason, series));
         } catch (IllegalStateException e) {
             // 取得失敗時も同じ画面にエラーメッセージと戻るリンクを表示します。
             model.addAttribute("errorMessage", "MLBポストシーズン情報の取得に失敗しました。");

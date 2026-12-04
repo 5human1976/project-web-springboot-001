@@ -7,6 +7,7 @@
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <link rel="stylesheet" th:href="@{/css/components.css}">
     <link rel="stylesheet" th:href="@{/css/pages/postseason.css}">
+    <script th:src="@{/js/layout.js}" defer></script>
 </head>
 <body class="app-layout">
 <header th:replace="~{fragments/header :: header}"></header>
@@ -110,13 +111,13 @@
                  th:unless="${#lists.isEmpty(matchup.games)}">
                 <table class="app-table">
                     <thead>
-                    <tr><th scope="col" class="app-table-center">第何戦</th><th scope="col" class="app-table-center">日時（JST）</th>
+                    <tr><th scope="col" class="app-table-center app-sticky-column">第何戦</th><th scope="col" class="app-table-center">日時（JST）</th>
                         <th scope="col">Away</th><th scope="col" class="app-table-center">得点</th><th scope="col">Home</th><th scope="col" class="app-table-center">状態</th>
                         <th scope="col" class="app-table-center">詳細</th></tr>
                     </thead>
                     <tbody>
                     <tr th:each="game : ${matchup.games}">
-                        <th scope="row" th:text="${game.seriesGameNumber != null ? game.seriesGameNumber : '-'}" class="app-table-center"></th>
+                        <th scope="row" th:text="${game.seriesGameNumber != null ? game.seriesGameNumber : '-'}" class="app-table-center app-sticky-column"></th>
                         <td th:text="${game.gameDateJst}" class="app-table-center"></td>
                         <td class="team-name" th:text="${game.awayTeamName}"></td>
                         <td class="app-table-center"><span th:text="${game.awayScore != null ? game.awayScore : '-'}"></span>

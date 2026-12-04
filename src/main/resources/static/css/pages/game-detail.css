@@ -108,6 +108,7 @@
     background: var(--game-score-alt-row);
     color: var(--app-sidebar-text);
 }
+.game-result .app-table-scroll-hint { color: var(--app-sidebar-text); }
 
 .game-scoreboard-legend,
 .game-stat-legend { font-size: var(--app-font-size-small); }

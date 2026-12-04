@@ -8,6 +8,7 @@
     <link rel="stylesheet" th:href="@{/css/components.css}">
     <link rel="stylesheet" th:href="@{/css/team-colors.css}">
     <link rel="stylesheet" th:href="@{/css/pages/team-detail.css}">
+    <script th:src="@{/js/layout.js}" defer></script>
     <script th:src="@{/js/team-detail.js}" defer></script>
 </head>
 <body class="app-layout">
@@ -65,12 +66,12 @@
             <div class="app-table-scroll" tabindex="0" role="region" aria-label="年度別選手一覧"
                  th:unless="${#lists.isEmpty(rosterPlayers)}">
                 <table class="yearly-stats app-table">
-                    <thead><tr><th scope="col" class="app-table-center">背番号</th><th scope="col">選手名</th><th scope="col">ポジション</th></tr></thead>
+                    <thead><tr><th scope="col" class="app-table-center">背番号</th><th scope="col" class="app-sticky-column">選手名</th><th scope="col">ポジション</th></tr></thead>
                     <tbody>
                         <tr th:each="player : ${rosterPlayers}"
                             th:attr="data-player-name=${player.playerName},data-position=${player.position}">
                             <td th:text="${player.jerseyNumber}" class="app-table-center"></td>
-                            <td>
+                            <td class="app-sticky-column">
                                 <a th:if="${player.playerId != null and player.playerId > 0}"
                                    th:href="@{/mlb/player/{playerId}(playerId=${player.playerId}, teamId=${teamId}, season=${season}, from=${from}, postseasonSeason=${postseasonSeason}, gamePk=${gamePk}, targetDate=${targetDate})}"
                                    th:text="${player.playerName}" class="app-link"></a>

@@ -8,6 +8,7 @@
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <link rel="stylesheet" th:href="@{/css/components.css}">
     <link rel="stylesheet" th:href="@{/css/pages/games.css}">
+    <script th:src="@{/js/layout.js}" defer></script>
 </head>
 
 <body class="app-layout">
@@ -36,7 +37,7 @@
                 <table class="app-table games-table">
                     <thead>
                         <tr>
-                            <th scope="col" class="app-table-center">日付</th>
+                            <th scope="col" class="app-table-center app-sticky-column">日付</th>
                             <th scope="col" class="app-table-center">時刻（JST）</th>
                             <th scope="col">Away</th>
                             <th scope="col" aria-label="対戦" class="app-table-center"></th>
@@ -50,7 +51,7 @@
                     </thead>
                     <tbody>
                         <tr th:each="game : ${games}">
-                            <td th:text="${#strings.substring(game.gameDateJst, 0, 10)}" class="app-table-center"></td>
+                            <td th:text="${#strings.substring(game.gameDateJst, 0, 10)}" class="app-table-center app-sticky-column"></td>
                             <td th:text="${#strings.substring(game.gameDateJst, 11, 16)}" class="app-table-center"></td>
                             <td class="games-team-name" th:text="${game.awayTeam}"></td>
                             <td class="vs-mark app-table-center">VS</td>

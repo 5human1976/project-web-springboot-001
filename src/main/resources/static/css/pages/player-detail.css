@@ -68,6 +68,9 @@
     background: color-mix(in srgb, var(--player-row-tint) 90%, var(--app-text));
 }
 .player-season-row > th { box-shadow: inset 3px 0 var(--player-bar-color); }
+.player-season-row > th.app-sticky-column {
+    box-shadow: inset 3px 0 var(--player-bar-color), inset -1px 0 var(--app-border), 6px 0 8px -7px rgb(21 43 69 / 70%);
+}
 .player-season-row[data-season-total="true"] > :nth-child(2) { font-weight: 700; }
 .player-season-row .player-stat-highlight {
     background: var(--player-gold-bg);

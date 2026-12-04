@@ -141,6 +141,38 @@
     font-size: var(--app-font-size-base);
     overflow-wrap: anywhere;
 }
+
+/* 狭い画面では表ごとに横へ移動し、必要な識別列だけを領域の左端で固定します。 */
+@media (max-width: 768px) {
+    .app-table-scroll {
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior-x: contain;
+    }
+    .app-table { border-collapse: separate; border-spacing: 0; }
+    .app-table .app-sticky-column {
+        position: sticky;
+        left: 0;
+        z-index: 1;
+        background-color: inherit;
+        box-shadow: inset -1px 0 var(--app-border), 6px 0 8px -7px rgb(21 43 69 / 70%);
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+    .app-table thead .app-sticky-column {
+        z-index: 2;
+        background-color: var(--app-header-bg);
+    }
+    .app-table tbody .app-sticky-column { background-color: inherit; }
+    .games-table .app-sticky-column { min-width: 104px; max-width: 116px; white-space: nowrap; }
+    .standings-table .app-sticky-column { width: 132px; min-width: 112px; max-width: 132px; }
+    .postseason-series .app-sticky-column { width: 72px; min-width: 64px; }
+    .game-scoreboard .app-sticky-column { width: 132px; min-width: 108px; max-width: 132px; }
+    .batting-stats .app-sticky-column,
+    .pitching-stats .app-sticky-column { width: 132px; min-width: 108px; max-width: 132px; }
+    .team-roster-tools ~ .app-table-scroll .app-sticky-column,
+    .yearly-stats .app-sticky-column { width: 132px; min-width: 108px; max-width: 132px; }
+    .player-stats .yearly-stats .app-sticky-column { width: 68px; min-width: 60px; max-width: 76px; }
+}
 .app-alert-error {
     border: 1px solid #E7B6BA;
     color: var(--app-error-text);

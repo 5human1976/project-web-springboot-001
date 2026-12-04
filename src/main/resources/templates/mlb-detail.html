@@ -8,6 +8,7 @@
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <link rel="stylesheet" th:href="@{/css/components.css}">
     <link rel="stylesheet" th:href="@{/css/pages/game-detail.css}">
+    <script th:src="@{/js/layout.js}" defer></script>
 </head>
 
 <body class="app-layout">
@@ -54,7 +55,7 @@
                     <table class="app-table game-scoreboard">
                         <thead>
                             <tr>
-                                <th scope="col" class="team-name">チーム名</th>
+                                <th scope="col" class="team-name app-sticky-column">チーム名</th>
                                 <th scope="col" th:each="inning : ${gameDetail.innings}" th:text="${inning.inning}" class="app-table-center"></th>
                                 <th scope="col" class="total app-table-number">R</th>
                                 <th scope="col" class="total app-table-number">H</th>
@@ -63,7 +64,7 @@
                         </thead>
                         <tbody>
                             <tr>
-                                <th scope="row" class="team-name">
+                                <th scope="row" class="team-name app-sticky-column">
                                     <a th:if="${gameDetail.awayTeamId != null}"
                                        th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.awayTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                        th:text="${gameDetail.awayTeam}" class="app-link"></a>
@@ -76,7 +77,7 @@
                                 <td class="total app-table-number" th:text="${gameDetail.awayErrors != null ? gameDetail.awayErrors : '-'}"></td>
                             </tr>
                             <tr>
-                                <th scope="row" class="team-name">
+                                <th scope="row" class="team-name app-sticky-column">
                                     <a th:if="${gameDetail.homeTeamId != null}"
                                        th:href="@{/mlb/team/{teamId}(teamId=${gameDetail.homeTeamId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                        th:text="${gameDetail.homeTeam}" class="app-link"></a>
@@ -130,7 +131,7 @@
                                 <thead>
                                     <tr>
                                         <th scope="col" class="app-table-center">打順</th>
-                                        <th scope="col" class="team-name">選手</th>
+                                        <th scope="col" class="team-name app-sticky-column">選手</th>
                                         <th scope="col" class="app-table-number">打数</th>
                                         <th scope="col" class="app-table-number">安打</th>
                                         <th scope="col" class="app-table-number">本塁打</th>
@@ -141,7 +142,7 @@
                                 <tbody>
                                     <tr th:each="batter : ${gameDetail.awayPlayers.startingBatters}">
                                         <td th:text="${batter.battingSlot + '番'}" class="app-table-center"></td>
-                                        <th scope="row" class="team-name">
+                                        <th scope="row" class="team-name app-sticky-column">
                                             <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                                th:text="${batter.playerName}" class="app-link"></a>
                                         </th>
@@ -164,7 +165,7 @@
                                     <thead>
                                         <tr>
                                             <th scope="col" class="app-table-center">打順枠</th>
-                                            <th scope="col" class="team-name">選手</th>
+                                            <th scope="col" class="team-name app-sticky-column">選手</th>
                                             <th scope="col" class="app-table-number">打数</th>
                                             <th scope="col" class="app-table-number">安打</th>
                                             <th scope="col" class="app-table-number">本塁打</th>
@@ -175,7 +176,7 @@
                                     <tbody>
                                         <tr th:each="batter : ${gameDetail.awayPlayers.substituteBatters}">
                                             <td th:text="${batter.battingSlot + '番枠'}" class="app-table-center"></td>
-                                            <th scope="row" class="team-name">
+                                            <th scope="row" class="team-name app-sticky-column">
                                                 <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                                    th:text="${batter.playerName}" class="app-link"></a>
                                             </th>
@@ -197,7 +198,7 @@
                             <table class="pitching-stats app-table" th:with="pitcher=${gameDetail.awayPlayers.startingPitcher}">
                                 <thead>
                                     <tr>
-                                        <th scope="col" class="team-name">選手</th>
+                                        <th scope="col" class="team-name app-sticky-column">選手</th>
                                         <th scope="col" class="app-table-number">投球回</th>
                                         <th scope="col" class="app-table-number">被安打</th>
                                         <th scope="col" class="app-table-number">失点</th>
@@ -208,7 +209,7 @@
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <th scope="row" class="team-name">
+                                        <th scope="row" class="team-name app-sticky-column">
                                             <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                                th:text="${pitcher.playerName}" class="app-link"></a>
                                         </th>
@@ -230,7 +231,7 @@
                             <table class="pitching-stats app-table">
                                 <thead>
                                     <tr>
-                                        <th scope="col" class="team-name">選手</th>
+                                        <th scope="col" class="team-name app-sticky-column">選手</th>
                                         <th scope="col" class="app-table-number">投球回</th>
                                         <th scope="col" class="app-table-number">被安打</th>
                                         <th scope="col" class="app-table-number">失点</th>
@@ -241,7 +242,7 @@
                                 </thead>
                                 <tbody>
                                     <tr th:each="pitcher : ${gameDetail.awayPlayers.reliefPitchers}">
-                                        <th scope="row" class="team-name">
+                                        <th scope="row" class="team-name app-sticky-column">
                                             <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                                th:text="${pitcher.playerName}" class="app-link"></a>
                                         </th>
@@ -263,7 +264,7 @@
                             <table class="pitching-stats app-table" th:with="pitcher=${gameDetail.awayPlayers.finalPitcher}">
                                 <thead>
                                     <tr>
-                                        <th scope="col" class="team-name">選手</th>
+                                        <th scope="col" class="team-name app-sticky-column">選手</th>
                                         <th scope="col" class="app-table-number">投球回</th>
                                         <th scope="col" class="app-table-number">被安打</th>
                                         <th scope="col" class="app-table-number">失点</th>
@@ -274,7 +275,7 @@
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <th scope="row" class="team-name">
+                                        <th scope="row" class="team-name app-sticky-column">
                                             <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                                th:text="${pitcher.playerName}" class="app-link"></a>
                                         </th>
@@ -309,7 +310,7 @@
                                 <thead>
                                     <tr>
                                         <th scope="col" class="app-table-center">打順</th>
-                                        <th scope="col" class="team-name">選手</th>
+                                        <th scope="col" class="team-name app-sticky-column">選手</th>
                                         <th scope="col" class="app-table-number">打数</th>
                                         <th scope="col" class="app-table-number">安打</th>
                                         <th scope="col" class="app-table-number">本塁打</th>
@@ -320,7 +321,7 @@
                                 <tbody>
                                     <tr th:each="batter : ${gameDetail.homePlayers.startingBatters}">
                                         <td th:text="${batter.battingSlot + '番'}" class="app-table-center"></td>
-                                        <th scope="row" class="team-name">
+                                        <th scope="row" class="team-name app-sticky-column">
                                             <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                                th:text="${batter.playerName}" class="app-link"></a>
                                         </th>
@@ -343,7 +344,7 @@
                                     <thead>
                                         <tr>
                                             <th scope="col" class="app-table-center">打順枠</th>
-                                            <th scope="col" class="team-name">選手</th>
+                                            <th scope="col" class="team-name app-sticky-column">選手</th>
                                             <th scope="col" class="app-table-number">打数</th>
                                             <th scope="col" class="app-table-number">安打</th>
                                             <th scope="col" class="app-table-number">本塁打</th>
@@ -354,7 +355,7 @@
                                     <tbody>
                                         <tr th:each="batter : ${gameDetail.homePlayers.substituteBatters}">
                                             <td th:text="${batter.battingSlot + '番枠'}" class="app-table-center"></td>
-                                            <th scope="row" class="team-name">
+                                            <th scope="row" class="team-name app-sticky-column">
                                                 <a th:href="@{/mlb/player/{playerId}(playerId=${batter.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                                    th:text="${batter.playerName}" class="app-link"></a>
                                             </th>
@@ -376,7 +377,7 @@
                             <table class="pitching-stats app-table" th:with="pitcher=${gameDetail.homePlayers.startingPitcher}">
                                 <thead>
                                     <tr>
-                                        <th scope="col" class="team-name">選手</th>
+                                        <th scope="col" class="team-name app-sticky-column">選手</th>
                                         <th scope="col" class="app-table-number">投球回</th>
                                         <th scope="col" class="app-table-number">被安打</th>
                                         <th scope="col" class="app-table-number">失点</th>
@@ -387,7 +388,7 @@
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <th scope="row" class="team-name">
+                                        <th scope="row" class="team-name app-sticky-column">
                                             <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                                th:text="${pitcher.playerName}" class="app-link"></a>
                                         </th>
@@ -409,7 +410,7 @@
                             <table class="pitching-stats app-table">
                                 <thead>
                                     <tr>
-                                        <th scope="col" class="team-name">選手</th>
+                                        <th scope="col" class="team-name app-sticky-column">選手</th>
                                         <th scope="col" class="app-table-number">投球回</th>
                                         <th scope="col" class="app-table-number">被安打</th>
                                         <th scope="col" class="app-table-number">失点</th>
@@ -420,7 +421,7 @@
                                 </thead>
                                 <tbody>
                                     <tr th:each="pitcher : ${gameDetail.homePlayers.reliefPitchers}">
-                                        <th scope="row" class="team-name">
+                                        <th scope="row" class="team-name app-sticky-column">
                                             <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                                th:text="${pitcher.playerName}" class="app-link"></a>
                                         </th>
@@ -442,7 +443,7 @@
                             <table class="pitching-stats app-table" th:with="pitcher=${gameDetail.homePlayers.finalPitcher}">
                                 <thead>
                                     <tr>
-                                        <th scope="col" class="team-name">選手</th>
+                                        <th scope="col" class="team-name app-sticky-column">選手</th>
                                         <th scope="col" class="app-table-number">投球回</th>
                                         <th scope="col" class="app-table-number">被安打</th>
                                         <th scope="col" class="app-table-number">失点</th>
@@ -453,7 +454,7 @@
                                 </thead>
                                 <tbody>
                                     <tr>
-                                        <th scope="row" class="team-name">
+                                        <th scope="row" class="team-name app-sticky-column">
                                             <a th:href="@{/mlb/player/{playerId}(playerId=${pitcher.playerId}, gamePk=${gameDetail.gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}"
                                                th:text="${pitcher.playerName}" class="app-link"></a>
                                         </th>

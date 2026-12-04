@@ -8,6 +8,7 @@
     <link rel="stylesheet" th:href="@{/css/components.css}">
     <link rel="stylesheet" th:href="@{/css/team-colors.css}">
     <link rel="stylesheet" th:href="@{/css/pages/player-detail.css}">
+    <script th:src="@{/js/layout.js}" defer></script>
     <script th:src="@{/js/player-detail.js}" defer></script>
 </head>
 <body class="app-layout">
@@ -81,7 +82,7 @@
                         <table class="yearly-stats app-table">
                             <thead>
                                 <tr>
-                                    <th scope="col" class="app-table-center">年度</th>
+                                    <th scope="col" class="app-table-center app-sticky-column">年度</th>
                                     <th scope="col">所属球団</th>
                                     <th scope="col" class="app-table-number" th:each="column : ${stats.columns}" th:text="${column.label}"></th>
                                 </tr>
@@ -90,7 +91,7 @@
                                 <tr class="player-season-row" th:each="row : ${stats.rows}"
                                     th:classappend="${row.teamId != null ? 'team-id-' + row.teamId : null}"
                                     th:attr="data-season-total=${row.seasonTotal}">
-                                    <th scope="row" class="app-table-center" th:text="${row.year}"></th>
+                                    <th scope="row" class="app-table-center app-sticky-column" th:text="${row.year}"></th>
                                     <td th:text="${row.teamName}"></td>
                                     <td class="app-table-number" th:each="cell : ${row.cells}"
                                         th:classappend="${cell.highlighted ? 'player-stat-highlight' : null}"

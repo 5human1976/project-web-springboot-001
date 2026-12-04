@@ -6,14 +6,21 @@
         <span class="app-brand-name">MLB DATA HUB</span>
         <span class="app-brand-subtitle">BASEBALL INFORMATION</span>
     </div>
-    <div class="app-header-news" aria-label="MLB全体ニュース">
-        <span class="app-header-news-text">MLB全体ニュース：ここにリーグ全体の最新情報を表示します。（レイアウト確認用）</span>
-    </div>
-    <div class="app-header-news" aria-label="お気に入りチームニュース">
-        <span class="app-header-news-text">お気に入りチームニュース：ここにチームの試合情報や選手のニュースを表示します。（レイアウト確認用）</span>
-    </div>
-    <div class="app-header-news" aria-label="その他情報">
-        <span class="app-header-news-text">その他情報：ここに注目の試合日程やお知らせなどを表示します。（レイアウト確認用）</span>
+    <button type="button" class="app-menu-toggle" aria-label="メニューを開く" aria-controls="app-sidebar"
+            aria-expanded="false" hidden>☰</button>
+    <button type="button" class="app-news-toggle" aria-controls="app-news-list" aria-expanded="false" hidden>
+        <span>MLBニュース・お知らせ</span><span class="app-toggle-icon" aria-hidden="true">▼</span>
+    </button>
+    <div class="app-news-list" id="app-news-list">
+        <div class="app-header-news" aria-label="MLB全体ニュース">
+            <span class="app-header-news-text">MLB全体ニュース：ここにリーグ全体の最新情報を表示します。（レイアウト確認用）</span>
+        </div>
+        <div class="app-header-news" aria-label="お気に入りチームニュース">
+            <span class="app-header-news-text">お気に入りチームニュース：ここにチームの試合情報や選手のニュースを表示します。（レイアウト確認用）</span>
+        </div>
+        <div class="app-header-news" aria-label="その他情報">
+            <span class="app-header-news-text">その他情報：ここに注目の試合日程やお知らせなどを表示します。（レイアウト確認用）</span>
+        </div>
     </div>
 </header>
 </body>

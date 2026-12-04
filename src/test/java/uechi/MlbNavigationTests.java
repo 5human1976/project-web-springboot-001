@@ -394,8 +394,9 @@ class MlbNavigationTests {
         assertTrue(rendered.contains(">MLB DATA HUB</span>"));
         assertTrue(rendered.contains(">BASEBALL INFORMATION</span>"));
         assertEquals(3, Pattern.compile("class=\"app-header-news\"").matcher(rendered).results().count());
+        assertResponsiveShell(rendered);
         assertTrue(rendered.contains("<main class=\"app-main\" id=\"main-content\" tabindex=\"0\">"));
-        String sidebar = Pattern.compile("<aside class=\"app-sidebar\">.*?</aside>", Pattern.DOTALL)
+        String sidebar = Pattern.compile("<aside class=\"app-sidebar\" id=\"app-sidebar\">.*?</aside>", Pattern.DOTALL)
                 .matcher(rendered).results().findFirst().orElseThrow().group();
         assertEquals(List.of("/mlb", "/mlb/standings", "/mlb/postseason"), links(sidebar, "/mlb"));
         assertEquals(1, Pattern.compile("aria-current=\"page\"").matcher(sidebar).results().count());
@@ -500,15 +501,16 @@ class MlbNavigationTests {
                 + "\\s*<table class=\"yearly-stats app-table\">(.*?)</table>\\s*</div>\\s*"
                 + Pattern.quote("<p class=\"player-stats-note\">" + description + "</p>"), Pattern.DOTALL)
                 .matcher(rendered).results().findFirst().orElseThrow().group(1);
-        assertEquals(columns, Pattern.compile("<th scope=\"col\"(?: class=\"app-table-(?:center|number)\")?>([^<]*)</th>")
+        assertEquals(columns, Pattern.compile("<th scope=\"col\"(?: class=\"[^\"]*\")?>([^<]*)</th>")
                 .matcher(table).results().map(match -> match.group(1)).toList());
-        assertEquals(years, Pattern.compile("<th scope=\"row\" class=\"app-table-center\">([^<]*)</th>")
+        assertEquals(years, Pattern.compile("<th scope=\"row\" class=\"app-table-center(?: app-sticky-column)?\">([^<]*)</th>")
                 .matcher(table).results().map(match -> match.group(1)).toList());
-        String row = Pattern.compile("<th scope=\"row\" class=\"app-table-center\">"
+        String row = Pattern.compile("<th scope=\"row\" class=\"app-table-center(?: app-sticky-column)?\">"
                 + years.getFirst() + "</th>(.*?)</tr>", Pattern.DOTALL)
                 .matcher(table).results().findFirst().orElseThrow().group(1);
         assertEquals(firstRowValues, Pattern.compile("<td class=\"app-table-number[^\"]*\"[^>]*>([^<]*)</td>")
                 .matcher(row).results().map(match -> match.group(1)).toList());
+        assertTrue(table.contains("app-table-center app-sticky-column"));
     }
 
     @ParameterizedTest
@@ -573,8 +575,9 @@ class MlbNavigationTests {
         assertTrue(rendered.contains("MLB DATA HUB"));
         assertTrue(rendered.contains("BASEBALL INFORMATION"));
         assertEquals(3, Pattern.compile("class=\"app-header-news\"").matcher(rendered).results().count());
+        assertResponsiveShell(rendered);
         assertTrue(rendered.contains("<main class=\"app-main\" id=\"main-content\" tabindex=\"0\">"));
-        String sidebar = Pattern.compile("<aside class=\"app-sidebar\">.*?</aside>", Pattern.DOTALL)
+        String sidebar = Pattern.compile("<aside class=\"app-sidebar\" id=\"app-sidebar\">.*?</aside>", Pattern.DOTALL)
                 .matcher(rendered).results().findFirst().orElseThrow().group();
         assertEquals(List.of("/mlb", "/mlb/standings", "/mlb/postseason"), links(sidebar, "/mlb"));
         assertEquals(1, Pattern.compile("aria-current=\"page\"").matcher(rendered).results().count());
@@ -665,8 +668,10 @@ class MlbNavigationTests {
         assertTrue(team.contains("<dt>本拠地</dt><dd>Park</dd>"));
         assertTrue(team.contains("class=\"app-table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"年度別選手一覧\""));
         assertTrue(team.contains("<table class=\"yearly-stats app-table\">"));
+        assertTrue(team.contains("<th scope=\"col\" class=\"app-sticky-column\">選手名</th>"));
+        assertTrue(team.contains("<td class=\"app-sticky-column\">"));
         assertEquals(List.of("背番号", "選手名", "ポジション"),
-                Pattern.compile("<th scope=\"col\"(?: class=\"app-table-center\")?>([^<]+)</th>")
+                Pattern.compile("<th scope=\"col\"(?: class=\"[^\"]*\")?>([^<]+)</th>")
                 .matcher(team).results().map(column -> column.group(1)).toList());
         for (String name : List.of("Unknown ID", "Zero ID", "Negative ID")) {
             assertTrue(team.contains("<span>" + name + "</span>"));
@@ -741,7 +746,8 @@ class MlbNavigationTests {
         assertTrue(rendered.contains(">MLB DATA HUB</span>"));
         assertTrue(rendered.contains(">BASEBALL INFORMATION</span>"));
         assertEquals(3, Pattern.compile("class=\"app-header-news\"").matcher(rendered).results().count());
-        assertTrue(rendered.contains("<aside class=\"app-sidebar\">"));
+        assertResponsiveShell(rendered);
+        assertTrue(rendered.contains("<aside class=\"app-sidebar\" id=\"app-sidebar\">"));
         assertTrue(rendered.contains("<main class=\"app-main\" id=\"main-content\" tabindex=\"0\">"));
         assertEquals(1, Pattern.compile("aria-current=\"page\"").matcher(rendered).results().count());
         assertEquals(1, Pattern.compile("class=\"app-nav-link is-active\"").matcher(rendered).results().count());
@@ -819,6 +825,7 @@ class MlbNavigationTests {
         for (int index = 0; index < regions.size(); index++) {
             String table = regions.get(index).group(2);
             assertEquals(1, Pattern.compile("<table(?:\\s|>)").matcher(table).results().count());
+            assertTrue(table.contains("app-sticky-column"), "試合詳細の各テーブルに固定列を設定します。");
             if (index > 0) {
                 assertTrue(table.contains("href=\"/mlb/player/" + expectedPlayers[index - 1] + "?"));
                 boolean batting = regions.get(index).group(1).contains("野手");
@@ -986,7 +993,8 @@ class MlbNavigationTests {
         assertTrue(rendered.contains(">MLB DATA HUB</span>"));
         assertTrue(rendered.contains(">BASEBALL INFORMATION</span>"));
         assertEquals(3, Pattern.compile("class=\"app-header-news\"").matcher(rendered).results().count());
-        assertTrue(rendered.contains("<aside class=\"app-sidebar\">"));
+        assertResponsiveShell(rendered);
+        assertTrue(rendered.contains("<aside class=\"app-sidebar\" id=\"app-sidebar\">"));
         assertTrue(rendered.contains("<main class=\"app-main\" id=\"main-content\" tabindex=\"0\">"));
         assertTrue(rendered.contains("<section class=\"app-card\" aria-label=\"年度選択\">"));
         assertEquals(1, Pattern.compile("aria-current=\"page\"").matcher(rendered).results().count());
@@ -1035,6 +1043,7 @@ class MlbNavigationTests {
         assertEquals(11, Pattern.compile(">日時（JST）</th>").matcher(rendered).results().count());
         assertEquals(11, Pattern.compile("class=\"app-table-scroll\" tabindex=\"0\" role=\"region\"")
                 .matcher(rendered).results().count());
+        assertTrue(rendered.contains("app-table-center app-sticky-column\">第何戦</th>"));
         var detailLinks = links(rendered, "/mlb/game/");
         assertEquals(java.util.Map.of(2022, 40, 2023, 41, 2024, 43, 2025, 47, 2026, 40).get(year).intValue(), detailLinks.size());
         assertEquals(detailLinks.size(), detailLinks.stream().distinct().count());
@@ -1216,7 +1225,8 @@ class MlbNavigationTests {
         assertTrue(rendered.contains("<header class=\"app-header\">"));
         assertTrue(rendered.contains(">MLB DATA HUB</span>"));
         assertEquals(3, Pattern.compile("class=\"app-header-news\"").matcher(rendered).results().count());
-        assertTrue(rendered.contains("<aside class=\"app-sidebar\">"));
+        assertResponsiveShell(rendered);
+        assertTrue(rendered.contains("<aside class=\"app-sidebar\" id=\"app-sidebar\">"));
         assertTrue(rendered.contains("<main class=\"app-main\" id=\"main-content\" tabindex=\"0\">"));
         assertTrue(rendered.contains("<title>MLB 試合一覧</title>"));
         assertTrue(rendered.contains("<h1>MLB 試合一覧</h1>"));
@@ -1233,6 +1243,11 @@ class MlbNavigationTests {
                 .matcher(rendered).find());
         assertEquals(List.of("/mlb/standings"), links(rendered, "/mlb/standings"));
         assertEquals(List.of("/mlb/postseason"), links(rendered, "/mlb/postseason"));
+        if (showResults && rendered.contains("<table class=\"app-table games-table\">")) {
+            assertTrue(rendered.contains("app-table-center app-sticky-column\">日付</th>"));
+            assertTrue(Pattern.compile("<td class=\"app-table-center app-sticky-column\">[^<]+</td>")
+                    .matcher(rendered).find());
+        }
     }
 
     @ParameterizedTest
@@ -1279,6 +1294,7 @@ class MlbNavigationTests {
                     .matcher(card).results().map(match -> match.group(1)).toList();
             assertEquals(3, tables.size());
             for (String table : tables) {
+                assertTrue(table.contains("team-name app-sticky-column"));
                 assertEquals(List.of("順位", "チーム", "W", "L", "PCT", "GB"),
                         Pattern.compile("<th scope=\"col\"[^>]*>([^<]+)</th>")
                                 .matcher(table).results().map(match -> match.group(1)).toList());
@@ -1410,7 +1426,8 @@ class MlbNavigationTests {
         assertTrue(rendered.contains(">MLB DATA HUB</span>"));
         assertTrue(rendered.contains(">BASEBALL INFORMATION</span>"));
         assertEquals(3, Pattern.compile("class=\"app-header-news\"").matcher(rendered).results().count());
-        assertTrue(rendered.contains("<aside class=\"app-sidebar\">"));
+        assertResponsiveShell(rendered);
+        assertTrue(rendered.contains("<aside class=\"app-sidebar\" id=\"app-sidebar\">"));
         assertTrue(rendered.contains("<main class=\"app-main\" id=\"main-content\" tabindex=\"0\">"));
         assertEquals(1, Pattern.compile("aria-current=\"page\"").matcher(rendered).results().count());
         assertEquals(1, Pattern.compile("class=\"app-nav-link is-active\"").matcher(rendered).results().count());
@@ -1424,6 +1441,20 @@ class MlbNavigationTests {
         assertTrue(rendered.contains("<button type=\"submit\" class=\"app-button app-button-primary\">表示</button>"));
         assertTrue(links(rendered, "/mlb").contains("/mlb"));
         assertEquals(List.of("/mlb/postseason"), links(rendered, "/mlb/postseason"));
+    }
+
+    private void assertResponsiveShell(String rendered) {
+        // 全画面で共通JavaScript、開閉ボタン、対象ID、ニュース、既存メニューを維持します。
+        assertTrue(rendered.contains("<script src=\"/js/layout.js\" defer></script>"));
+        assertTrue(rendered.contains("class=\"app-menu-toggle\" aria-label=\"メニューを開く\" aria-controls=\"app-sidebar\""));
+        assertTrue(rendered.contains("class=\"app-news-toggle\" aria-controls=\"app-news-list\""));
+        assertTrue(rendered.contains("id=\"app-news-list\""));
+        assertTrue(rendered.contains("aria-expanded=\"false\" hidden"));
+        assertTrue(rendered.contains("aria-controls=\"app-news-list\" aria-expanded=\"false\" hidden"));
+        assertEquals(1, Pattern.compile("id=\"app-sidebar\"").matcher(rendered).results().count());
+        String sidebar = Pattern.compile("<aside class=\"app-sidebar\" id=\"app-sidebar\">.*?</aside>", Pattern.DOTALL)
+                .matcher(rendered).results().findFirst().orElseThrow().group();
+        assertEquals(List.of("/mlb", "/mlb/standings", "/mlb/postseason"), links(sidebar, "/mlb"));
     }
 
     private void assertStandingsYear(String rendered, int year) {

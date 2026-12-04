@@ -6,6 +6,7 @@
     <title>共通レイアウト確認 | MLB DATA HUB</title>
     <link rel="stylesheet" href="/css/layout.css">
     <link rel="stylesheet" href="/css/components.css">
+    <script src="/js/layout.js" defer></script>
     <style>
         /* 確認用コンテンツの装飾です。共通CSSには含めません。 */
         .preview-grid {
@@ -41,7 +42,7 @@
         .preview-placeholder span:nth-child(2) { width: 75%; }
         .preview-placeholder span:nth-child(3) { width: 45%; }
         .preview-note { color: var(--app-muted); }
-        @media (max-width: 640px) {
+        @media (max-width: 768px) {
             .preview-grid { grid-template-columns: minmax(0, 1fr); gap: var(--app-card-gap); }
         }
     </style>
@@ -53,17 +54,24 @@
             <span class="app-brand-name">MLB DATA HUB</span>
             <span class="app-brand-subtitle">BASEBALL INFORMATION</span>
         </div>
-        <div class="app-header-news" aria-label="MLB全体ニュース">
-            <span class="app-header-news-text">MLB全体ニュース：ここにリーグ全体の最新情報を表示します。（レイアウト確認用）</span>
-        </div>
-        <div class="app-header-news" aria-label="お気に入りチームニュース">
-            <span class="app-header-news-text">お気に入りチームニュース：ここにチームの試合情報や選手のニュースを表示します。（レイアウト確認用）</span>
-        </div>
-        <div class="app-header-news" aria-label="その他情報">
-            <span class="app-header-news-text">その他情報：ここに注目の試合日程やお知らせなどを表示します。（レイアウト確認用）</span>
+        <button type="button" class="app-menu-toggle" aria-label="メニューを開く" aria-controls="app-sidebar"
+                aria-expanded="false" hidden>☰</button>
+        <button type="button" class="app-news-toggle" aria-controls="app-news-list" aria-expanded="false" hidden>
+            <span>MLBニュース・お知らせ</span><span class="app-toggle-icon" aria-hidden="true">▼</span>
+        </button>
+        <div class="app-news-list" id="app-news-list">
+            <div class="app-header-news" aria-label="MLB全体ニュース">
+                <span class="app-header-news-text">MLB全体ニュース：ここにリーグ全体の最新情報を表示します。（レイアウト確認用）</span>
+            </div>
+            <div class="app-header-news" aria-label="お気に入りチームニュース">
+                <span class="app-header-news-text">お気に入りチームニュース：ここにチームの試合情報や選手のニュースを表示します。（レイアウト確認用）</span>
+            </div>
+            <div class="app-header-news" aria-label="その他情報">
+                <span class="app-header-news-text">その他情報：ここに注目の試合日程やお知らせなどを表示します。（レイアウト確認用）</span>
+            </div>
         </div>
     </header>
-    <aside class="app-sidebar">
+    <aside class="app-sidebar" id="app-sidebar">
         <nav class="app-nav" aria-label="メインメニュー">
             <p class="app-nav-label">EXPLORE MLB</p>
             <ul class="app-nav-list">
@@ -110,11 +118,12 @@
         <section class="app-card preview-section" id="preview-table">
             <h2>幅の広い表の表示確認</h2>
             <p>狭い画面では表の領域だけを横スクロールできます。チーム名・数値は確認用です。</p>
+            <p class="app-table-scroll-hint is-visible">表は左右にスクロールできます。</p>
             <div class="app-table-scroll" tabindex="0" role="region" aria-label="横スクロール可能なダミー成績表">
                 <table class="app-table">
                     <thead>
                         <tr>
-                            <th scope="col">チーム</th>
+                            <th scope="col" class="app-sticky-column">チーム</th>
                             <th scope="col" class="app-table-number">試合</th>
                             <th scope="col" class="app-table-number">勝</th>
                             <th scope="col" class="app-table-number">敗</th>
@@ -126,19 +135,19 @@
                     </thead>
                     <tbody>
                         <tr>
-                            <th scope="row">サンプルチーム A</th>
+                            <th scope="row" class="app-sticky-column">サンプルチーム A</th>
                             <td class="app-table-number">10</td><td class="app-table-number">6</td><td class="app-table-number">4</td>
                             <td class="app-table-number">.600</td><td class="app-table-number">42</td><td class="app-table-number">35</td>
                             <td class="app-table-center">ダミーデータ</td>
                         </tr>
                         <tr>
-                            <th scope="row">サンプルチーム B</th>
+                            <th scope="row" class="app-sticky-column">サンプルチーム B</th>
                             <td class="app-table-number">10</td><td class="app-table-number">5</td><td class="app-table-number">5</td>
                             <td class="app-table-number">.500</td><td class="app-table-number">38</td><td class="app-table-number">38</td>
                             <td class="app-table-center">ダミーデータ</td>
                         </tr>
                         <tr>
-                            <th scope="row">サンプルチーム C</th>
+                            <th scope="row" class="app-sticky-column">サンプルチーム C</th>
                             <td class="app-table-number">10</td><td class="app-table-number">4</td><td class="app-table-number">6</td>
                             <td class="app-table-number">.400</td><td class="app-table-number">35</td><td class="app-table-number">42</td>
                             <td class="app-table-center">ダミーデータ</td>
@@ -199,7 +208,7 @@
         </section>
         <section class="app-card preview-section">
             <h2>狭い画面での表示</h2>
-            <p>画面幅が640px以下になると、メニューをヘッダーの下へ配置します。内容にはメイン領域のスクロールでアクセスできます。</p>
+            <p>画面幅が768px以下になると、メニューをヘッダー下で開閉します。短い画面ではページ全体を縦スクロールします。</p>
             <div class="preview-placeholder" aria-hidden="true"><span></span><span></span><span></span></div>
         </section>
         <p class="preview-note"><small>プレビューの末尾です。この画面からMLB APIへの通信は行いません。</small></p>

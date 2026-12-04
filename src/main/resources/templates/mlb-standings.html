@@ -7,6 +7,7 @@
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <link rel="stylesheet" th:href="@{/css/components.css}">
     <link rel="stylesheet" th:href="@{/css/pages/standings.css}">
+    <script th:src="@{/js/layout.js}" defer></script>
 </head>
 <body class="app-layout">
 <header th:replace="~{fragments/header :: header}"></header>
@@ -48,7 +49,7 @@
                             <thead>
                                 <tr>
                                     <th scope="col" class="app-table-center">順位</th>
-                                    <th scope="col" class="team-name">チーム</th>
+                                    <th scope="col" class="team-name app-sticky-column">チーム</th>
                                     <th scope="col" class="app-table-number">W</th>
                                     <th scope="col" class="app-table-number">L</th>
                                     <th scope="col" class="app-table-number">PCT</th>
@@ -60,7 +61,7 @@
                                     th:classappend="${team.divisionRank == 1 ? 'standings-leader' : null}">
                                     <td th:text="${team.divisionRank != null ? team.divisionRank : '-'}"
                                         class="app-table-center standings-rank"></td>
-                                    <th scope="row" class="team-name">
+                                    <th scope="row" class="team-name app-sticky-column">
                                         <a th:href="@{/mlb/team/{teamId}(teamId=${team.teamId}, season=${season}, from=standings)}"
                                            th:text="${team.teamName}" class="app-link"></a>
                                     </th>

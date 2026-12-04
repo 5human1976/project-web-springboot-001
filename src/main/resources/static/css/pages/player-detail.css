@@ -1,0 +1,102 @@
+/* 球団色のタイトルと、数値を読み取りやすいプロフィールカードを配置します。 */
+.app-main > .app-button-secondary { margin-top: var(--app-space); }
+
+.player-hero {
+    padding: var(--app-space);
+    background: var(--team-primary);
+    color: var(--team-on-primary);
+    overflow-wrap: anywhere;
+}
+
+.player-hero .player-kicker { font-size: var(--app-font-size-small); }
+.player-title { display: flex; align-items: start; flex-wrap: wrap; gap: var(--app-space-md); }
+.player-title > div { flex: 1 1 180px; min-width: 0; }
+.player-title h2 { font-size: 32px; }
+.player-title .player-number { font-size: 48px; font-weight: 700; line-height: 1.15; }
+.player-title :is(h2, p) { margin: 0; }
+.player-title h2 + p { margin-top: var(--app-space-xs); }
+
+.player-profile, .player-stats { container-type: inline-size; }
+.player-profile { container-name: player-profile; }
+.player-stats { container-name: player-stats; }
+
+.player-profile-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--app-space-sm);
+    margin: 0;
+}
+.player-profile-grid > div {
+    min-width: 0;
+    padding: var(--app-nav-space);
+    border-radius: var(--app-control-radius);
+    background: var(--app-main-bg);
+    overflow-wrap: anywhere;
+}
+.player-profile-grid dt { font-weight: 600; }
+.player-profile-grid dd { margin: var(--app-space-xs) 0 0; }
+.player-measurements { margin-bottom: var(--app-space-md); }
+.player-measurements dd { font-size: 28px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@container player-profile (min-width: 500px) {
+    .player-profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container player-profile (min-width: 900px) {
+    .player-profile-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* 表とグラフを本文幅に合わせて並べ、横スクロールをそれぞれの領域に限定します。 */
+.player-stats {
+    --player-gold-bg: #FFF0C6;
+    --player-gold-text: #805510;
+    --player-neutral-tint: #EDF0F3;
+    --player-neutral-bar: #61758B;
+}
+.player-stats-grid { display: grid; gap: var(--app-card-gap); align-items: start; }
+.player-stats-grid > * { min-width: 0; }
+@container player-stats (min-width: 1600px) {
+    .player-stats-grid:has(.player-chart:not([hidden])) {
+        grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+    }
+}
+.player-stats .app-table { width: 100%; }
+.player-stats .app-table tbody .player-season-row {
+    --player-row-tint: var(--team-tint, var(--player-neutral-tint));
+    --player-bar-color: var(--team-primary, var(--player-neutral-bar));
+    background: var(--player-row-tint);
+}
+.player-stats .app-table tbody .player-season-row:hover {
+    background: color-mix(in srgb, var(--player-row-tint) 90%, var(--app-text));
+}
+.player-season-row > th { box-shadow: inset 3px 0 var(--player-bar-color); }
+.player-season-row[data-season-total="true"] > :nth-child(2) { font-weight: 700; }
+.player-season-row .player-stat-highlight {
+    background: var(--player-gold-bg);
+    color: var(--player-gold-text);
+    font-weight: 700;
+}
+.player-stats-note { color: var(--app-muted); font-size: var(--app-font-size-small); }
+
+.player-chart {
+    padding: var(--app-nav-space);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-control-radius);
+}
+.player-chart h3 { margin-top: 0; }
+.player-chart-scroll { overflow-x: auto; margin-top: var(--app-space-sm); }
+.player-chart-scroll:focus-visible { outline: 2px solid var(--app-accent); outline-offset: -2px; }
+.player-chart-scroll svg { display: block; min-width: 100%; }
+.player-chart-scroll text { fill: var(--app-text); font-family: var(--app-font-family); }
+.player-chart-gridline { stroke: var(--app-border); }
+.player-chart-axis { stroke: var(--app-muted); }
+.player-chart-extreme { stroke: var(--player-gold-text); stroke-width: 3; }
+.player-chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--app-space-xs) var(--app-space-md);
+    margin: var(--app-space-sm) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--app-font-size-small);
+}
+.player-chart-legend li { display: flex; align-items: center; gap: var(--app-space-xs); overflow-wrap: anywhere; }
+.player-chart-swatch { flex: 0 0 12px; height: 12px; border-radius: 2px; }

@@ -26,7 +26,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * ポストシーズン画面では対応年度を検証してトーナメントの表示情報を渡し、詳細画面との往復で選択年度を保持します。
  *
  * 【作成日】2026-10-21
- * 【最終更新日】2026-12-04
+ * 【最終更新日】2026-12-05
  *
  * @author masa
  * @version 1.0
@@ -188,6 +188,7 @@ public class MlbController {
             List<MlbPlayerHittingSeason> hittingSeasons =
                     mlbPlayerService.getPlayerHittingYearByYear(playerId);
             model.addAttribute("hittingSeasons", hittingSeasons);
+            model.addAttribute("hittingStats", MlbPlayerStatsView.hitting(hittingSeasons));
         } catch (IllegalStateException e) {
             // 成績だけの取得失敗を表示し、プロフィールと戻り先情報を保持します。
             model.addAttribute("hittingErrorMessage", "年度別打撃成績の取得に失敗しました。");
@@ -199,6 +200,7 @@ public class MlbController {
             List<MlbPlayerPitchingSeason> pitchingSeasons =
                     mlbPlayerService.getPlayerPitchingYearByYear(playerId);
             model.addAttribute("pitchingSeasons", pitchingSeasons);
+            model.addAttribute("pitchingStats", MlbPlayerStatsView.pitching(pitchingSeasons));
         } catch (IllegalStateException e) {
             // 投手成績だけの取得失敗を表示し、他の成績と戻り先情報を保持します。
             model.addAttribute("pitchingErrorMessage", "年度別投手成績の取得に失敗しました。");

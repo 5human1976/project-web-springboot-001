@@ -9,12 +9,14 @@ package uechi;
  * APIから取得したプロフィールを選手詳細画面へ渡すために使用します。
  *
  * 【作成日】2026-11-24
- * 【最終更新日】2026-11-24
+ * 【最終更新日】2026-12-05
  *
  * @author masa
  * @version 1.0
  */
 public class MlbPlayerProfile {
+
+    private final Long currentTeamId;
 
     /** MLBの選手識別ID。 */
     private final long playerId;
@@ -71,11 +73,14 @@ public class MlbPlayerProfile {
      * @param heightCm 身長（cm）。変換できない場合はnull
      * @param weightKg 体重（kg）。未設定の場合はnull
      * @param mlbDebutDate MLBデビュー日
+     * @param currentTeamId 現在の所属球団ID。未設定の場合はnull
      */
     public MlbPlayerProfile(long playerId, String fullName, String primaryNumber, String currentTeam,
             String primaryPosition, String batSide, String pitchHand, String birthDate, Integer age,
-            String birthPlace, Integer heightCm, Integer weightKg, String mlbDebutDate) {
+            String birthPlace, Integer heightCm, Integer weightKg, String mlbDebutDate,
+            Long currentTeamId) {
         // 取得・整形済みのプロフィールを各フィールドに設定します。
+        this.currentTeamId = currentTeamId;
         this.playerId = playerId;
         this.fullName = fullName;
         this.primaryNumber = primaryNumber;
@@ -220,5 +225,15 @@ public class MlbPlayerProfile {
     public String getMlbDebutDate() {
         // 保持しているMLBデビュー日を返します。
         return mlbDebutDate;
+    }
+
+    /**
+     * 現在の所属球団IDを返します。
+     *
+     * @return 所属球団ID。未設定の場合はnull
+     */
+    public Long getCurrentTeamId() {
+        // プロフィールから取得した球団IDを返します。
+        return currentTeamId;
     }
 }

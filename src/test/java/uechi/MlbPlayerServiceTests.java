@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneId;
@@ -23,12 +25,69 @@ import tools.jackson.databind.json.JsonMapper;
  * 選手Serviceの年齢・単位変換と独立したエラー処理を確認するクラスです。
  *
  * 【作成日】2026-11-28
- * 【最終更新日】2026-11-30
+ * 【最終更新日】2026-12-05
  *
  * @author masa
  * @version 1.0
  */
 class MlbPlayerServiceTests {
+    @Test
+    void parsesProfileAndActualSplitShapes() throws Exception {
+        // 実APIと同じ構造の固定JSONを返し、HTTP通信を増やさず球団情報を取得します。
+        var service = serviceReturning("""
+                {"people":[{"id":10,"fullName":"Sample","primaryNumber":"00","currentTeam":{"id":999,"name":"Unknown club"}}],
+                 "stats":[{"splits":[
+                   {"season":"2025","sport":{"id":1},"gameType":"R","team":{"id":108,"name":"Angels"},"stat":{"homeRuns":0,"inningsPitched":"6.2"}},
+                   {"season":"2025","sport":{"id":1},"gameType":"R","team":{"id":119,"name":"Dodgers"},"stat":{"homeRuns":1}},
+                   {"season":"2025","sport":{"id":1},"gameType":"R","numTeams":2,"stat":{"homeRuns":1}},
+                   {"season":"2024","sport":{"id":11},"gameType":"R","team":{"id":"120","name":"Minor club"},"stat":{}},
+                   {"season":"2023","sport":{"id":1},"gameType":"R","team":{"id":9223372036854775808},"stat":{}},
+                   {"season":"unknown","sport":{"id":1},"gameType":"R","stat":{}}
+                 ]}]}
+                """);
+        var profile = service.getPlayerProfile(10);
+        assertEquals(999L, profile.getCurrentTeamId());
+        assertEquals("00", profile.getPrimaryNumber());
+        assertEquals("Unknown club", profile.getCurrentTeam());
+        var hitting = service.getPlayerHittingYearByYear(10);
+        assertEquals(List.of("2023", "2024", "2025", "2025", "2025", "unknown"),
+                hitting.stream().map(MlbPlayerHittingSeason::getSeason).toList());
+        assertNull(hitting.get(0).getTeamId());
+        assertEquals("-", hitting.get(0).getTeamName());
+        assertNull(hitting.get(1).getTeamId());
+        assertFalse(hitting.get(1).isMlb());
+        assertEquals(108L, hitting.get(2).getTeamId());
+        assertEquals("Angels", hitting.get(2).getTeamName());
+        assertEquals(0, hitting.get(2).getHomeRuns());
+        assertTrue(hitting.get(4).isSeasonTotal());
+        assertFalse(hitting.getLast().isSeasonTotal());
+        var pitching = service.getPlayerPitchingYearByYear(10);
+        assertEquals("6.2", pitching.get(2).getInningsPitched());
+        assertEquals(108L, pitching.get(2).getTeamId());
+        assertEquals("Angels", pitching.get(2).getTeamName());
+        assertTrue(pitching.get(4).isSeasonTotal());
+    }
+
+    @Test
+    void doesNotInferCurrentTeamFromMissingOrInvalidId() throws Exception {
+        // 現在所属が未設定、文字列、0の場合にIDを補完しないことを確認します。
+        for (String team : List.of("null", "{\"id\":\"119\"}", "{\"id\":0}")) {
+            var service = serviceReturning("{\"people\":[{\"id\":10,\"currentTeam\":" + team + "}]}");
+            assertNull(service.getPlayerProfile(10).getCurrentTeamId());
+            assertEquals("-", service.getPlayerProfile(10).getCurrentTeam());
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private MlbPlayerService serviceReturning(String json) throws Exception {
+        // HTTPクライアントを固定レスポンスへ差し替えて実際のJSON解析を通します。
+        var client = mock(HttpClient.class);
+        HttpResponse<String> response = mock(HttpResponse.class);
+        when(response.statusCode()).thenReturn(200);
+        when(response.body()).thenReturn(json);
+        when(client.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(response);
+        return new MlbPlayerService(client, new JsonMapper());
+    }
     @Test
     void preservesAgeAndUnitConversions() {
         // 日本時間の当日を基準に、誕生日前後と不正な日付の処理を確認します。

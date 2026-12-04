@@ -9,12 +9,17 @@ package uechi;
  * 投球回などの表記を維持し、各年度の成績を選手詳細画面へ渡します。
  *
  * 【作成日】2026-11-24
- * 【最終更新日】2026-11-24
+ * 【最終更新日】2026-12-05
  *
  * @author masa
  * @version 1.0
  */
 public class MlbPlayerPitchingSeason {
+
+    private final Long teamId;
+    private final String teamName;
+    private final boolean mlb;
+    private final boolean seasonTotal;
 
     /** 年度。未設定の場合はハイフン。 */
     private final String season;
@@ -71,11 +76,20 @@ public class MlbPlayerPitchingSeason {
      * @param baseOnBalls 四球数。未設定の場合はnull
      * @param strikeOuts 奪三振数。未設定の場合はnull
      * @param whip WHIPの表示文字列。未設定の場合はハイフン
+     * @param teamId 所属球団ID。未設定の場合はnull
+     * @param teamName 所属球団名。未設定の場合はハイフン
+     * @param mlb MLBのレギュラーシーズン成績かどうか
+     * @param seasonTotal APIの年度合計行かどうか
      */
     public MlbPlayerPitchingSeason(String season, Integer gamesPlayed, Integer gamesStarted,
             Integer wins, Integer losses, Integer saves, String era, String inningsPitched,
-            Integer hits, Integer earnedRuns, Integer baseOnBalls, Integer strikeOuts, String whip) {
+            Integer hits, Integer earnedRuns, Integer baseOnBalls, Integer strikeOuts, String whip,
+            Long teamId, String teamName, boolean mlb, boolean seasonTotal) {
         // 取得済みの年度と投手成績を各フィールドに設定します。
+        this.teamId = teamId;
+        this.teamName = teamName;
+        this.mlb = mlb;
+        this.seasonTotal = seasonTotal;
         this.season = season;
         this.gamesPlayed = gamesPlayed;
         this.gamesStarted = gamesStarted;
@@ -219,5 +233,45 @@ public class MlbPlayerPitchingSeason {
     public String getWhip() {
         // 保持しているWHIPの表示文字列を返します。
         return whip;
+    }
+
+    /**
+     * 所属球団IDを返します。
+     *
+     * @return 所属球団ID。未設定の場合はnull
+     */
+    public Long getTeamId() {
+        // APIから取得した所属球団IDを返します。
+        return teamId;
+    }
+
+    /**
+     * 所属球団名を返します。
+     *
+     * @return 所属球団名
+     */
+    public String getTeamName() {
+        // APIから取得した所属球団名を返します。
+        return teamName;
+    }
+
+    /**
+     * MLBのレギュラーシーズン成績かどうかを返します。
+     *
+     * @return MLBのレギュラーシーズン成績かどうか
+     */
+    public boolean isMlb() {
+        // APIの競技と試合区分から判定した結果を返します。
+        return mlb;
+    }
+
+    /**
+     * APIの年度合計行かどうかを返します。
+     *
+     * @return APIの年度合計行かどうか
+     */
+    public boolean isSeasonTotal() {
+        // APIの球団数から判定した結果を返します。
+        return seasonTotal;
     }
 }

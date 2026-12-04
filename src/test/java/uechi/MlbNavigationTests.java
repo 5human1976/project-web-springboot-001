@@ -29,7 +29,7 @@ import org.springframework.test.web.servlet.MvcResult;
  * ポストシーズン連携と既存の通常試合・順位表の画面遷移の回帰確認に使用します。
  *
  * 【作成日】2026-11-30
- * 【最終更新日】2026-12-04
+ * 【最終更新日】2026-12-05
  *
  * @author masa
  * @version 1.0
@@ -409,10 +409,15 @@ class MlbNavigationTests {
         boolean hasHitting = hitting != null && !hitting.isEmpty();
         boolean hasPitching = pitching != null && !pitching.isEmpty();
         assertEquals(model.get("playerProfile") != null,
-                rendered.contains("<section class=\"app-card\" aria-label=\"選手プロフィール\">"));
-        assertTrue(rendered.contains("<section class=\"app-card\" aria-labelledby=\"hitting-heading\">"));
+                rendered.contains("aria-label=\"選手プロフィール\""));
+        assertTrue(rendered.contains("<section class=\"app-card player-stats\" aria-labelledby=\"hitting-heading\">"));
         assertEquals(hasPitching || model.get("pitchingErrorMessage") != null,
-                rendered.contains("<section class=\"app-card\" aria-labelledby=\"pitching-heading\""));
+                rendered.contains("<section class=\"app-card player-stats\" aria-labelledby=\"pitching-heading\""));
+        assertTrue(Pattern.compile("href=\"/css/layout\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/components\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/team-colors\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/pages/player-detail\\.css\">").matcher(rendered).find());
+        assertTrue(rendered.contains("<script src=\"/js/player-detail.js\" defer></script>"));
         assertEquals(hasHitting, rendered.contains("tabindex=\"0\" role=\"region\" aria-label=\"年度別打撃成績\""));
         assertEquals(hasPitching, rendered.contains("tabindex=\"0\" role=\"region\" aria-label=\"年度別投手成績\""));
         int tableCount = (hasHitting ? 1 : 0) + (hasPitching ? 1 : 0);
@@ -437,23 +442,27 @@ class MlbNavigationTests {
         // 成績の組み合わせごとに、プロフィールと利用可能な成績を生成します。
         when(players.getPlayerProfile(10)).thenReturn(new MlbPlayerProfile(
                 10, "Sample Player", "17", "Sample Team", "Two-Way Player", "L", "R",
-                "1994-07-05", 32, "Oshu, Japan", 193, 95, "2018-03-29"));
+                "1994-07-05", 32, "Oshu, Japan", 193, 95, "2018-03-29", 119L));
         when(players.getPlayerHittingYearByYear(10)).thenReturn(hasHitting ? List.of(
-                new MlbPlayerHittingSeason("2024", 159, null, 197, 54, 130, 81, 162, 0, ".310", "1.036"),
-                new MlbPlayerHittingSeason("2025", 158, 611, 172, 55, 102, 109, 187, 20, ".282", "1.014"))
+                new MlbPlayerHittingSeason("2024", 159, null, 197, 54, 130, 81, 162, 0, ".310", "1.036",
+                        108L, "Angels <West>", true, false),
+                new MlbPlayerHittingSeason("2025", 158, 611, 172, 55, 102, 109, 187, 20, ".282", "1.014",
+                        null, "-", true, true))
                 : List.of());
         when(players.getPlayerPitchingYearByYear(10)).thenReturn(hasPitching ? List.of(
-                new MlbPlayerPitchingSeason("2023", 23, 23, 10, 5, 0, "3.14", "132.0", 85, 46, null, 167, "1.06"),
-                new MlbPlayerPitchingSeason("2025", 14, 14, 1, 1, 0, "2.87", "47.0", 38, 15, 9, 62, "1.00"))
+                new MlbPlayerPitchingSeason("2023", 23, 23, 10, 5, 0, "3.14", "132.0", 85, 46, null, 167, "1.06",
+                        108L, "Angels", true, false),
+                new MlbPlayerPitchingSeason("2025", 14, 14, 1, 1, 0, "2.87", "47.0", 38, 15, 9, 62, "1.00",
+                        119L, "Dodgers", true, false))
                 : List.of());
-        String rendered = html(page("/mlb/player/10"));
+        String rendered = html(page("/mlb/player/10?teamId=108&season=2025"));
 
         // 全プロフィール項目と単位を確認します。
-        for (String item : List.of("<h2>Sample Player</h2>", "playerId: <span>10</span>",
-                "背番号：<span>17</span>", "所属チーム：<span>Sample Team</span>",
-                "ポジション：<span>Two-Way Player</span>", "投打：<span>L</span> / <span>R</span>",
-                "生年月日：<span>1994-07-05</span>", "年齢：<span>32歳</span>", "出身地：<span>Oshu, Japan</span>",
-                "身長：<span>193 cm</span>", "体重：<span>95 kg</span>", "MLBデビュー：<span>2018-03-29</span>")) {
+        for (String item : List.of("<h2>Sample Player</h2>", "<dt>選手ID</dt><dd>10</dd>",
+                "aria-label=\"背番号\">#17</p>", "<p>Sample Team</p>", "player-hero team-id-119",
+                "<p>Two-Way Player</p>", "<dt>投打</dt><dd>L / R</dd>",
+                "<dt>生年月日</dt><dd>1994-07-05</dd>", "<dt>年齢</dt><dd>32歳</dd>", "<dt>出身地</dt><dd>Oshu, Japan</dd>",
+                "<dt>身長</dt><dd>193 cm</dd>", "<dt>体重</dt><dd>95 kg</dd>", "<dt>MLBデビュー日</dt><dd>2018-03-29</dd>")) {
             assertTrue(rendered.contains(item), item);
         }
         assertTrue(rendered.indexOf("MLB 選手詳細</h1>") < rendered.indexOf("aria-label=\"選手プロフィール\""));
@@ -462,37 +471,43 @@ class MlbNavigationTests {
         // 表ごとに列順、年度順、0と欠損値、スクロール領域外の略語説明を確認します。
         if (hasHitting) {
             assertPlayerStatsTable(rendered, "年度別打撃成績",
-                    List.of("年度", "G", "AB", "H", "HR", "RBI", "BB", "SO", "SB", "AVG", "OPS"),
+                    List.of("年度", "所属球団", "試合", "打数", "安打", "本塁打", "打点", "四球", "三振", "盗塁", "打率", "OPS"),
                     List.of("2024", "2025"),
                     List.of("159", "-", "197", "54", "130", "81", "162", "0", ".310", "1.036"),
-                    "G=試合 / AB=打数 / H=安打 / HR=本塁打 / RBI=打点 / BB=四球 / SO=三振 / SB=盗塁 / AVG=打率 / OPS=出塁率＋長打率");
+                    "OPS：出塁率＋長打率");
+            assertTrue(rendered.contains("player-season-row team-id-108"));
+            assertTrue(rendered.contains("class=\"player-season-row\" data-season-total=\"true\""));
+            assertTrue(rendered.contains("<td>Angels &lt;West&gt;</td>"));
+            assertTrue(rendered.contains("data-chart-value=\"55\">55</td>"));
+            assertTrue(rendered.contains("app-table-number player-stat-highlight"));
         }
         if (hasPitching) {
             assertTrue(rendered.indexOf("id=\"hitting-heading\"") < rendered.indexOf("id=\"pitching-heading\""));
             assertPlayerStatsTable(rendered, "年度別投手成績",
-                    List.of("年度", "G", "GS", "W", "L", "SV", "ERA", "IP", "H", "ER", "BB", "K", "WHIP"),
+                    List.of("年度", "所属球団", "登板", "先発", "勝利", "敗戦", "セーブ", "防御率", "投球回", "被安打", "自責点", "与四球", "奪三振", "WHIP"),
                     List.of("2023", "2025"),
                     List.of("23", "23", "10", "5", "0", "3.14", "132.0", "85", "46", "-", "167", "1.06"),
-                    "G=登板 / GS=先発 / W=勝利 / L=敗戦 / SV=セーブ / ERA=防御率 / IP=投球回 / H=被安打 / ER=自責点 / BB=四球 / K=奪三振 / WHIP=1投球回あたりの走者数");
+                    "WHIP：1投球回あたりの被安打と与四球の合計");
         }
-        assertOnlyReturn(rendered, "← 試合一覧へ戻る", "/mlb");
+        assertOnlyReturn(rendered, "← チーム詳細へ戻る",
+                "/mlb/team/108?season=2025&from=&postseasonSeason=&gamePk=&targetDate=");
     }
 
     private void assertPlayerStatsTable(String rendered, String label, List<String> columns, List<String> years,
                                         List<String> firstRowValues, String description) {
-        // 略語説明の直後に、該当する表だけを囲むスクロール領域があることを確認します。
-        String table = Pattern.compile(Pattern.quote("<p class=\"stats-description\">" + description + "</p>")
-                + "\\s*<div class=\"app-table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"" + label + "\">"
-                + "\\s*<table class=\"yearly-stats app-table\">(.*?)</table>\\s*</div>", Pattern.DOTALL)
+        // 表だけを囲むスクロール領域と、その外にある略語説明を確認します。
+        String table = Pattern.compile("<div class=\"app-table-scroll\" tabindex=\"0\" role=\"region\" aria-label=\"" + label + "\">"
+                + "\\s*<table class=\"yearly-stats app-table\">(.*?)</table>\\s*</div>\\s*"
+                + Pattern.quote("<p class=\"player-stats-note\">" + description + "</p>"), Pattern.DOTALL)
                 .matcher(rendered).results().findFirst().orElseThrow().group(1);
-        assertEquals(columns, Pattern.compile("<th scope=\"col\" class=\"app-table-(?:center|number)\">([^<]*)</th>")
+        assertEquals(columns, Pattern.compile("<th scope=\"col\"(?: class=\"app-table-(?:center|number)\")?>([^<]*)</th>")
                 .matcher(table).results().map(match -> match.group(1)).toList());
         assertEquals(years, Pattern.compile("<th scope=\"row\" class=\"app-table-center\">([^<]*)</th>")
                 .matcher(table).results().map(match -> match.group(1)).toList());
         String row = Pattern.compile("<th scope=\"row\" class=\"app-table-center\">"
                 + years.getFirst() + "</th>(.*?)</tr>", Pattern.DOTALL)
                 .matcher(table).results().findFirst().orElseThrow().group(1);
-        assertEquals(firstRowValues, Pattern.compile("<td class=\"app-table-number\">([^<]*)</td>")
+        assertEquals(firstRowValues, Pattern.compile("<td class=\"app-table-number[^\"]*\"[^>]*>([^<]*)</td>")
                 .matcher(row).results().map(match -> match.group(1)).toList());
     }
 
@@ -510,19 +525,20 @@ class MlbNavigationTests {
             when(players.getPlayerProfile(10)).thenThrow(new IllegalStateException());
         } else {
             when(players.getPlayerProfile(10)).thenReturn(new MlbPlayerProfile(
-                    10, "Sample Player", "-", "-", "-", "-", "-", "-", null, "-", null, null, "-"));
+                    10, "Sample Player", "-", "-", "-", "-", "-", "-", null, "-", null, null, "-", null));
         }
         if (hittingError) {
             when(players.getPlayerHittingYearByYear(10)).thenThrow(new IllegalStateException());
         } else {
             when(players.getPlayerHittingYearByYear(10)).thenReturn(List.of(
-                    new MlbPlayerHittingSeason("2024", 1, 2, 0, 0, 0, 0, 0, 0, ".000", ".000")));
+                    new MlbPlayerHittingSeason("2024", 1, 2, 0, 0, 0, 0, 0, 0, ".000", ".000", null, "-", true, false)));
         }
         if (pitchingError) {
             when(players.getPlayerPitchingYearByYear(10)).thenThrow(new IllegalStateException());
         } else {
             when(players.getPlayerPitchingYearByYear(10)).thenReturn(List.of(
-                    new MlbPlayerPitchingSeason("2024", 1, 1, 0, 0, 0, "0.00", "1.0", 0, 0, 0, 1, "0.00")));
+                    new MlbPlayerPitchingSeason("2024", 1, 1, 0, 0, 0, "0.00", "1.0", 0, 0, 0, 1, "0.00",
+                            null, "-", true, false)));
         }
 
         // 失敗した情報に対応するアラートと、取得できた情報、元の試合へのリンクを確認します。
@@ -534,7 +550,7 @@ class MlbNavigationTests {
         if (!profileError) {
             assertTrue(rendered.contains("<h2>Sample Player</h2>"));
             for (String label : List.of("年齢", "身長", "体重")) {
-                assertTrue(rendered.contains(label + "：<span>-</span>"));
+                assertTrue(rendered.contains("<dt>" + label + "</dt><dd>-</dd>"));
             }
         }
         assertOnlyReturn(rendered, "← 試合詳細へ戻る",

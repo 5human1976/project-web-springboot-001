@@ -32,7 +32,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 年齢や身長・体重を表示用に変換し、成績を年度順で返します。
  *
  * 【作成日】2026-11-28
- * 【最終更新日】2026-11-29
+ * 【最終更新日】2026-12-05
  *
  * @author masa
  * @version 1.0
@@ -148,7 +148,8 @@ public class MlbPlayerService {
                     MlbJsonUtils.getProfileText(person.path("primaryPosition").path("name")),
                     batSide, pitchHand, birthDate, age, birthPlace,
                     heightCm, weightKg,
-                    MlbJsonUtils.getProfileText(person.path("mlbDebutDate")));
+                    MlbJsonUtils.getProfileText(person.path("mlbDebutDate")),
+                    positiveId(person.path("currentTeam").path("id")));
         } catch (InterruptedException e) {
             // 割り込み状態を復元し、通信が中断されたことをControllerへ通知します。
             Thread.currentThread().interrupt();
@@ -209,7 +210,10 @@ public class MlbPlayerService {
                             MlbJsonUtils.getBattingStat(stat, "hits"), MlbJsonUtils.getBattingStat(stat, "homeRuns"),
                             MlbJsonUtils.getBattingStat(stat, "rbi"), MlbJsonUtils.getBattingStat(stat, "baseOnBalls"),
                             MlbJsonUtils.getBattingStat(stat, "strikeOuts"), MlbJsonUtils.getBattingStat(stat, "stolenBases"),
-                            MlbJsonUtils.getProfileText(stat.path("avg")), MlbJsonUtils.getProfileText(stat.path("ops"))));
+                            MlbJsonUtils.getProfileText(stat.path("avg")), MlbJsonUtils.getProfileText(stat.path("ops")),
+                            positiveId(split.path("team").path("id")),
+                            MlbJsonUtils.getProfileText(split.path("team").path("name")),
+                            isMlbRegularSeason(split), isSeasonTotal(split)));
                 }
             }
 
@@ -279,7 +283,10 @@ public class MlbPlayerService {
                             MlbJsonUtils.getBattingStat(stat, "saves"), MlbJsonUtils.getProfileText(stat.path("era")),
                             MlbJsonUtils.getProfileText(stat.path("inningsPitched")), MlbJsonUtils.getBattingStat(stat, "hits"),
                             MlbJsonUtils.getBattingStat(stat, "earnedRuns"), MlbJsonUtils.getBattingStat(stat, "baseOnBalls"),
-                            MlbJsonUtils.getBattingStat(stat, "strikeOuts"), MlbJsonUtils.getProfileText(stat.path("whip"))));
+                            MlbJsonUtils.getBattingStat(stat, "strikeOuts"), MlbJsonUtils.getProfileText(stat.path("whip")),
+                            positiveId(split.path("team").path("id")),
+                            MlbJsonUtils.getProfileText(split.path("team").path("name")),
+                            isMlbRegularSeason(split), isSeasonTotal(split)));
                 }
             }
 
@@ -296,6 +303,24 @@ public class MlbPlayerService {
             // 通信やJSON解析の失敗を画面で扱う例外として通知します。
             throw new IllegalStateException("年度別投手成績の取得に失敗しました。", e);
         }
+    }
+
+    private Long positiveId(JsonNode id) {
+        // 球団IDは正の整数だけを使用し、文字列やLongの範囲外の値を除外します。
+        return id.isIntegralNumber() && id.canConvertToLong() && id.asLong() > 0 ? id.asLong() : null;
+    }
+
+    private boolean isMlbRegularSeason(JsonNode split) {
+        // MLBかつレギュラーシーズンと明示された成績を比較対象にします。
+        return Long.valueOf(1).equals(positiveId(split.path("sport").path("id")))
+                && "R".equals(split.path("gameType").asString(""));
+    }
+
+    private boolean isSeasonTotal(JsonNode split) {
+        // 球団を持たず、APIのnumTeamsが複数と明示する行を年度合計として識別します。
+        JsonNode team = split.path("team");
+        Long teamCount = positiveId(split.path("numTeams"));
+        return (team.isMissingNode() || team.isNull()) && teamCount != null && teamCount > 1;
     }
 
     /**

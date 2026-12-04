@@ -6,10 +6,7 @@
     <title>MLB レギュラーシーズン順位表</title>
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <link rel="stylesheet" th:href="@{/css/components.css}">
-    <style>
-        .app-main > .app-button-secondary { margin-top: var(--app-space); }
-        .division + .division { margin-top: var(--app-space); }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/pages/standings.css}">
 </head>
 <body class="app-layout">
 <header th:replace="~{fragments/header :: header}"></header>
@@ -17,56 +14,70 @@
 <main class="app-main" id="main-content" tabindex="0">
     <h1>MLB レギュラーシーズン順位表</h1>
     <section class="app-card" aria-label="年度選択">
-    <form method="get" th:action="@{/mlb/standings}">
-        <label for="season" class="app-form-label">年度：</label>
-        <select id="season" name="season" class="app-select">
-            <option th:if="${!#lists.contains(seasonOptions, season)}" value="" selected>年度を選択してください</option>
-            <option th:each="year : ${seasonOptions}" th:value="${year}"
-                    th:text="${year}" th:selected="${year == season}"></option>
-        </select>
-        <button type="submit" class="app-button app-button-primary">表示</button>
-    </form>
-    <p><span th:text="${season}"></span>年シーズン</p>
-    <p th:if="${errorMessage != null}" th:text="${errorMessage}" class="app-alert app-alert-error" role="alert"></p>
+        <form method="get" th:action="@{/mlb/standings}" class="standings-search-form">
+            <label for="season" class="app-form-label">年度：</label>
+            <select id="season" name="season" class="app-select">
+                <option th:if="${!#lists.contains(seasonOptions, season)}" value="" selected>年度を選択してください</option>
+                <option th:each="year : ${seasonOptions}" th:value="${year}"
+                        th:text="${year}" th:selected="${year == season}"></option>
+            </select>
+            <button type="submit" class="app-button app-button-primary">表示</button>
+            <p class="standings-season"><span th:text="${season}"></span>年シーズン</p>
+        </form>
+        <p th:if="${errorMessage != null}" th:text="${errorMessage}" class="app-alert app-alert-error" role="alert"></p>
     </section>
     <th:block th:if="${divisions != null}">
         <p th:if="${#lists.isEmpty(divisions)}" class="app-empty">順位情報がありません。</p>
         <section class="app-card league" th:each="leagueId : ${ {103, 104} }">
-            <h2 th:text="${leagueId == 103 ? 'アメリカンリーグ' : 'ナショナルリーグ'}"></h2>
-            <section class="division" th:each="division : ${divisions}" th:if="${division.leagueId == leagueId}">
-                <h3 th:text="${division.divisionName}"></h3>
-                <p th:if="${#lists.isEmpty(division.teams)}" class="app-empty">この地区の順位情報がありません。</p>
-                <div class="app-table-scroll" tabindex="0" role="region"
-                     th:aria-label="${division.divisionName + 'の順位表'}"
-                     th:unless="${#lists.isEmpty(division.teams)}">
-                    <table class="app-table">
-                        <thead>
-                            <tr>
-                                <th scope="col" class="app-table-center">順位</th>
-                                <th scope="col" class="team-name">チーム名</th>
-                                <th scope="col" class="app-table-number">勝</th>
-                                <th scope="col" class="app-table-number">敗</th>
-                                <th scope="col" class="app-table-number">勝率</th>
-                                <th scope="col" class="app-table-number">ゲーム差</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <tr th:each="team : ${division.teams}">
-                                <td th:text="${team.divisionRank != null ? team.divisionRank : '-'}" class="app-table-center"></td>
-                                <th scope="row" class="team-name">
-                                    <a th:href="@{/mlb/team/{teamId}(teamId=${team.teamId}, season=${season}, from=standings)}"
-                                       th:text="${team.teamName}" class="app-link"></a>
-                                </th>
-                                <td th:text="${team.wins != null ? team.wins : '-'}" class="app-table-number"></td>
-                                <td th:text="${team.losses != null ? team.losses : '-'}" class="app-table-number"></td>
-                                <td th:text="${team.winningPercentage}" class="app-table-number"></td>
-                                <td th:text="${team.gamesBack}" class="app-table-number"></td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
-            </section>
+            <h2 class="standings-league-title" lang="en"
+                th:text="${leagueId == 103 ? 'AMERICAN LEAGUE' : 'NATIONAL LEAGUE'}"></h2>
+            <p class="standings-league-subtitle"
+               th:text="${leagueId == 103 ? 'アメリカンリーグ' : 'ナショナルリーグ'}"></p>
+            <div class="standings-divisions" th:with="divisionNames=${({
+                    201: '東地区', 202: '中地区', 200: '西地区',
+                    204: '東地区', 205: '中地区', 203: '西地区'
+                })}">
+                <section class="division" th:each="division : ${divisions}" th:if="${division.leagueId == leagueId}">
+                    <h3 class="standings-division-title"
+                        th:text="${divisionNames.get(division.divisionId) ?: division.divisionName}"></h3>
+                    <p th:if="${#lists.isEmpty(division.teams)}" class="app-empty">この地区の順位情報がありません。</p>
+                    <div class="app-table-scroll" tabindex="0" role="region"
+                         th:aria-label="${division.divisionName + 'の順位表'}"
+                         th:unless="${#lists.isEmpty(division.teams)}">
+                        <table class="app-table standings-table">
+                            <thead>
+                                <tr>
+                                    <th scope="col" class="app-table-center">順位</th>
+                                    <th scope="col" class="team-name">チーム</th>
+                                    <th scope="col" class="app-table-number">W</th>
+                                    <th scope="col" class="app-table-number">L</th>
+                                    <th scope="col" class="app-table-number">PCT</th>
+                                    <th scope="col" class="app-table-number">GB</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr th:each="team : ${division.teams}"
+                                    th:classappend="${team.divisionRank == 1 ? 'standings-leader' : null}">
+                                    <td th:text="${team.divisionRank != null ? team.divisionRank : '-'}"
+                                        class="app-table-center standings-rank"></td>
+                                    <th scope="row" class="team-name">
+                                        <a th:href="@{/mlb/team/{teamId}(teamId=${team.teamId}, season=${season}, from=standings)}"
+                                           th:text="${team.teamName}" class="app-link"></a>
+                                    </th>
+                                    <td th:text="${team.wins != null ? team.wins : '-'}" class="app-table-number"></td>
+                                    <td th:text="${team.losses != null ? team.losses : '-'}" class="app-table-number"></td>
+                                    <td th:text="${team.winningPercentage}" class="app-table-number"></td>
+                                    <td th:text="${team.gamesBack}" class="app-table-number"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
         </section>
+        <p class="standings-legend" th:if="${divisions.^[!#lists.isEmpty(teams)] != null}">
+            W：勝利　L：敗戦　PCT：勝率　GB：ゲーム差
+        </p>
     </th:block>
     <a th:href="@{/mlb}" class="app-button app-button-secondary">← 試合一覧へ戻る</a>
 </main>

@@ -1,0 +1,66 @@
+/* 長いページ名は、狭い画面で行の長さがそろうように折り返します。 */
+.app-main > h1 { text-wrap: balance; }
+
+/* 年度選択と対象シーズンを並べ、狭い場合は余白を保って折り返します。 */
+.standings-search-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-nav-space);
+}
+
+.standings-search-form .standings-season { margin: 0; }
+
+/* リーグカードの内側の幅で、地区グリッドの列数を切り替えます。 */
+.league { container: standings-league / inline-size; }
+
+.standings-league-title { margin-bottom: var(--app-space-xs); }
+
+.standings-league-subtitle {
+    margin: 0 0 var(--app-space-md);
+    color: var(--app-muted);
+    font-size: var(--app-font-size-small);
+}
+
+.standings-divisions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--app-space-md);
+}
+
+@container standings-league (min-width: 800px) {
+    .standings-divisions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container standings-league (min-width: 1200px) {
+    .standings-divisions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+.standings-divisions > .division { min-width: 0; }
+
+.standings-division-title {
+    margin: 0 0 var(--app-space-sm);
+    padding-inline-start: var(--app-space-sm);
+    border-inline-start: 3px solid var(--app-accent);
+}
+
+/* 地区の幅を使い、収まらない列は表のスクロール領域内で表示します。 */
+.standings-table { width: 100%; }
+.standings-table .standings-rank { font-weight: 700; }
+.standings-table tbody .team-name { font-weight: 400; }
+
+/* 1位の行は交互背景より優先し、ホバー時も他の行と区別します。 */
+.standings-table tbody tr.standings-leader { background: var(--app-table-hover-bg); }
+.standings-table tbody tr.standings-leader:hover {
+    background: color-mix(in srgb, var(--app-table-hover-bg) 90%, var(--app-accent));
+}
+.standings-table tbody .standings-leader .team-name { font-weight: 700; }
+
+.standings-legend {
+    margin-top: var(--app-space-md);
+    color: var(--app-muted);
+    font-size: var(--app-font-size-small);
+}
+
+.app-main > .app-button-secondary { margin-top: var(--app-space); }

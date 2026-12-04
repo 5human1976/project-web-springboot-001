@@ -1014,9 +1014,10 @@ class MlbNavigationTests {
         // AL・NLの全6地区を用意し、表示順と既存の6列・数値・詳細URLを確認します。
         String[] names = {"ア・リーグ 東地区", "ア・リーグ 中地区", "ア・リーグ 西地区",
                 "ナ・リーグ 東地区", "ナ・リーグ 中地区", "ナ・リーグ 西地区"};
+        int[] divisionIds = {201, 202, 200, 204, 205, 203};
         var divisions = new java.util.ArrayList<MlbStandingDivision>();
         for (int index = 0; index < names.length; index++) {
-            divisions.add(new MlbStandingDivision(index < 3 ? 103 : 104, 201 + index, names[index],
+            divisions.add(new MlbStandingDivision(index < 3 ? 103 : 104, divisionIds[index], names[index],
                     List.of(new MlbStandingTeam(index == 0 ? 119 : 1000 + index,
                             "Team " + index, 1, 94, 68, ".580", "-"))));
         }
@@ -1024,17 +1025,37 @@ class MlbNavigationTests {
         String rendered = html(page(year == 2025 ? "/mlb/standings" : "/mlb/standings?season=" + year));
         assertStandingsLayout(rendered);
         assertStandingsYear(rendered, year);
-        assertEquals(2, Pattern.compile("class=\"app-card league\"").matcher(rendered).results().count());
-        assertTrue(rendered.indexOf("アメリカンリーグ</h2>") < rendered.indexOf("ナショナルリーグ</h2>"));
+        String[] leagueCards = rendered.split("<section class=\"app-card league\">");
+        assertEquals(3, leagueCards.length);
+        assertTrue(leagueCards[1].contains(">AMERICAN LEAGUE</h2>"));
+        assertTrue(leagueCards[1].contains(">アメリカンリーグ</p>"));
+        assertTrue(leagueCards[2].contains(">NATIONAL LEAGUE</h2>"));
+        assertTrue(leagueCards[2].contains(">ナショナルリーグ</p>"));
         assertEquals(36, Pattern.compile("<th scope=\"col\"").matcher(rendered).results().count());
-        assertEquals(6, Pattern.compile("class=\"app-table-scroll\" tabindex=\"0\" role=\"region\"")
-                .matcher(rendered).results().count());
-        int previous = -1;
-        for (String name : names) {
-            int current = rendered.indexOf("<h3>" + name + "</h3>");
-            assertTrue(current > previous);
-            previous = current;
-            assertTrue(rendered.contains("aria-label=\"" + name + "の順位表\""));
+        assertEquals(1, Pattern.compile("class=\"standings-legend\"").matcher(rendered).results().count());
+        assertTrue(rendered.contains("W：勝利　L：敗戦　PCT：勝率　GB：ゲーム差"));
+
+        // 各リーグに東・中・西のグリッドと、リーグ名を含む表領域が順番に描画されることを確認します。
+        for (int league = 1; league <= 2; league++) {
+            String card = leagueCards[league];
+            assertTrue(Pattern.compile("<div class=\"standings-divisions\">\\s*<section class=\"division\">")
+                    .matcher(card).find());
+            assertEquals(List.of("東地区", "中地区", "西地区"),
+                    Pattern.compile("<h3 class=\"standings-division-title\">([^<]+)</h3>")
+                            .matcher(card).results().map(match -> match.group(1)).toList());
+            int firstDivision = (league - 1) * 3;
+            assertEquals(List.of(names[firstDivision] + "の順位表", names[firstDivision + 1] + "の順位表",
+                            names[firstDivision + 2] + "の順位表"),
+                    Pattern.compile("class=\"app-table-scroll\" tabindex=\"0\" role=\"region\"\\s+aria-label=\"([^\"]+)\"")
+                            .matcher(card).results().map(match -> match.group(1)).toList());
+            var tables = Pattern.compile("<table class=\"app-table standings-table\">(.*?)</table>", Pattern.DOTALL)
+                    .matcher(card).results().map(match -> match.group(1)).toList();
+            assertEquals(3, tables.size());
+            for (String table : tables) {
+                assertEquals(List.of("順位", "チーム", "W", "L", "PCT", "GB"),
+                        Pattern.compile("<th scope=\"col\"[^>]*>([^<]+)</th>")
+                                .matcher(table).results().map(match -> match.group(1)).toList());
+            }
         }
         assertTrue(rendered.contains(">94</td>"));
         assertTrue(rendered.contains(">68</td>"));
@@ -1054,6 +1075,44 @@ class MlbNavigationTests {
     }
 
     @Test
+    void standingsHighlightsEveryFirstPlaceAndPreservesMissingAndZeroValues() throws Exception {
+        // 先頭行の順位を2とし、ゲーム差が0でも1位にはならないことを確認します。
+        var teams = List.of(new MlbStandingTeam(120, "Second", 2, 0, null, ".250", "0"),
+                new MlbStandingTeam(121, "First A", 1, 90, 70, ".563", "-"),
+                new MlbStandingTeam(122, "First B", 1, 90, 70, ".563", "-"),
+                new MlbStandingTeam(123, "Unranked", null, null, 0, "-", "-"));
+        when(standings.getStandings(2025)).thenReturn(List.of(
+                new MlbStandingDivision(103, 201, "ア・リーグ 東地区", teams)));
+        String rendered = html(page("/mlb/standings"));
+
+        // 各行の強調、順位、勝敗、勝率、ゲーム差を取得値どおりに表示することを確認します。
+        String tbody = Pattern.compile("<tbody>(.*?)</tbody>", Pattern.DOTALL)
+                .matcher(rendered).results().findFirst().orElseThrow().group(1);
+        var rows = Pattern.compile("<tr([^>]*)>(.*?)</tr>", Pattern.DOTALL).matcher(tbody).results().toList();
+        assertEquals(List.of("", " class=\"standings-leader\"", " class=\"standings-leader\"", ""),
+                rows.stream().map(row -> row.group(1)).toList());
+        assertEquals(List.of(List.of("2", "0", "-", ".250", "0"), List.of("1", "90", "70", ".563", "-"),
+                        List.of("1", "90", "70", ".563", "-"), List.of("-", "-", "0", "-", "-")),
+                rows.stream().map(row -> Pattern.compile("<td[^>]*>([^<]+)</td>").matcher(row.group(2))
+                        .results().map(cell -> cell.group(1)).toList()).toList());
+    }
+
+    @Test
+    void standingsShowsOnlyReturnedDivisionsAndKeepsUnknownDivisionName() throws Exception {
+        // 先頭の西地区を位置で判定せず、未定義IDの場合は受け取った地区名を表示します。
+        var team = new MlbStandingTeam(119, "Dodgers", 1, 90, 70, ".563", "-");
+        when(standings.getStandings(2025)).thenReturn(List.of(
+                new MlbStandingDivision(103, 200, "ア・リーグ 西地区", List.of(team)),
+                new MlbStandingDivision(104, 999, "ナ・リーグ 未定義地区", List.of())));
+        String rendered = html(page("/mlb/standings"));
+        assertEquals(List.of("西地区", "ナ・リーグ 未定義地区"),
+                Pattern.compile("<h3 class=\"standings-division-title\">([^<]+)</h3>")
+                        .matcher(rendered).results().map(match -> match.group(1)).toList());
+        assertEquals(1, Pattern.compile("<table class=\"app-table standings-table\">").matcher(rendered).results().count());
+        assertEquals(1, Pattern.compile("class=\"standings-legend\"").matcher(rendered).results().count());
+    }
+
+    @Test
     void emptyStandingsKeepsSharedLayoutAndYearCard() throws Exception {
         // 順位情報が0件でも共通部品と年度選択を表示し、空の表を生成しないことを確認します。
         when(standings.getStandings(2025)).thenReturn(List.of());
@@ -1061,6 +1120,8 @@ class MlbNavigationTests {
         assertStandingsLayout(rendered);
         assertStandingsYear(rendered, 2025);
         assertTrue(rendered.contains("順位情報がありません。"));
+        assertEquals(2, Pattern.compile("class=\"app-card league\"").matcher(rendered).results().count());
+        assertFalse(rendered.contains("class=\"standings-legend\""));
         assertFalse(rendered.contains("<table"));
     }
 
@@ -1072,7 +1133,9 @@ class MlbNavigationTests {
         String rendered = html(page("/mlb/standings"));
         assertStandingsLayout(rendered);
         assertTrue(rendered.contains("この地区の順位情報がありません。"));
+        assertTrue(rendered.contains("<h3 class=\"standings-division-title\">東地区</h3>"));
         assertEquals(2, Pattern.compile("class=\"app-card league\"").matcher(rendered).results().count());
+        assertFalse(rendered.contains("class=\"standings-legend\""));
         assertFalse(rendered.contains("<table"));
     }
 
@@ -1084,6 +1147,10 @@ class MlbNavigationTests {
         assertStandingsLayout(rendered);
         assertStandingsYear(rendered, 2024);
         assertTrue(rendered.contains("role=\"alert\">MLBレギュラーシーズン順位情報の取得に失敗しました。"));
+        assertTrue(Pattern.compile("</form>\\s*<p class=\"app-alert app-alert-error\" role=\"alert\"")
+                .matcher(rendered).find());
+        assertFalse(rendered.contains("class=\"app-card league\""));
+        assertFalse(rendered.contains("class=\"standings-legend\""));
         assertFalse(rendered.contains("<table"));
     }
 
@@ -1109,7 +1176,9 @@ class MlbNavigationTests {
     private void assertStandingsLayout(String rendered) {
         // 順位表でも共通部品とニュース3行が展開され、選択メニューが1つだけになることを確認します。
         assertTrue(rendered.contains("<body class=\"app-layout\">"));
-        assertTrue(rendered.contains("<link rel=\"stylesheet\" href=\"/css/layout.css\">"));
+        assertTrue(Pattern.compile("<link rel=\"stylesheet\" href=\"/css/layout\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/components\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/pages/standings\\.css\">").matcher(rendered).find());
         assertTrue(rendered.contains("<header class=\"app-header\">"));
         assertTrue(rendered.contains(">MLB DATA HUB</span>"));
         assertTrue(rendered.contains(">BASEBALL INFORMATION</span>"));
@@ -1121,7 +1190,9 @@ class MlbNavigationTests {
         assertTrue(Pattern.compile("<a class=\"app-nav-link is-active\" href=\"/mlb/standings\"\\s+aria-current=\"page\">")
                 .matcher(rendered).find());
         assertTrue(rendered.contains("<section class=\"app-card\" aria-label=\"年度選択\">"));
-        assertTrue(rendered.contains("<form method=\"get\" action=\"/mlb/standings\">"));
+        assertTrue(rendered.contains("<title>MLB レギュラーシーズン順位表</title>"));
+        assertTrue(rendered.contains("<h1>MLB レギュラーシーズン順位表</h1>"));
+        assertTrue(rendered.contains("<form method=\"get\" action=\"/mlb/standings\" class=\"standings-search-form\">"));
         assertTrue(rendered.contains("<select id=\"season\" name=\"season\" class=\"app-select\">"));
         assertTrue(rendered.contains("<button type=\"submit\" class=\"app-button app-button-primary\">表示</button>"));
         assertTrue(links(rendered, "/mlb").contains("/mlb"));

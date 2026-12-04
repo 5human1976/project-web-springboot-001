@@ -6,12 +6,9 @@
     <title>MLB チーム詳細</title>
     <link rel="stylesheet" th:href="@{/css/layout.css}">
     <link rel="stylesheet" th:href="@{/css/components.css}">
-    <style>
-        .app-main > .app-button-secondary { margin-top: var(--app-space); }
-        dt { font-weight: bold; }
-        dd { margin: 0 0 10px; }
-        form { margin-bottom: var(--app-space-md); }
-    </style>
+    <link rel="stylesheet" th:href="@{/css/team-colors.css}">
+    <link rel="stylesheet" th:href="@{/css/pages/team-detail.css}">
+    <script th:src="@{/js/team-detail.js}" defer></script>
 </head>
 <body class="app-layout">
 <header th:replace="~{fragments/header :: header}"></header>
@@ -19,19 +16,30 @@
 <main class="app-main" id="main-content" tabindex="0">
     <h1>MLB チーム詳細</h1>
     <p th:if="${errorMessage != null}" th:text="${errorMessage}" class="app-alert app-alert-error" role="alert"></p>
-    <section class="app-card" aria-label="チーム基本情報" th:if="${teamProfile != null}">
+    <section class="app-card team-theme team-hero" aria-label="チームタイトル" th:if="${teamProfile != null}"
+             th:classappend="${'team-id-' + teamProfile.teamId}">
+        <p class="team-eyebrow">MLB TEAM PROFILE</p>
         <h2 th:text="${teamProfile.name}"></h2>
-        <dl>
-            <dt>チームID</dt><dd th:text="${teamProfile.teamId}"></dd>
-            <dt>略称</dt><dd th:text="${teamProfile.abbreviation}"></dd>
-            <dt>リーグ</dt><dd th:text="${teamProfile.league}"></dd>
-            <dt>地区</dt><dd th:text="${teamProfile.division}"></dd>
-            <dt>本拠地</dt><dd th:text="${teamProfile.venue}"></dd>
+        <p class="team-summary">
+            <span th:text="${teamProfile.abbreviation}"></span>
+            <span aria-hidden="true"> | </span>
+            <span th:text="${teamProfile.division}"></span>
+        </p>
+        <p class="team-venue" th:text="${teamProfile.venue}"></p>
+    </section>
+    <section class="app-card team-profile" aria-labelledby="team-profile-heading" th:if="${teamProfile != null}">
+        <h2 id="team-profile-heading">チーム基本情報</h2>
+        <dl class="team-profile-grid">
+            <div><dt>チームID</dt><dd th:text="${teamProfile.teamId}"></dd></div>
+            <div><dt>略称</dt><dd th:text="${teamProfile.abbreviation}"></dd></div>
+            <div><dt>リーグ</dt><dd th:text="${teamProfile.league}"></dd></div>
+            <div><dt>地区</dt><dd th:text="${teamProfile.division}"></dd></div>
+            <div><dt>本拠地</dt><dd th:text="${teamProfile.venue}"></dd></div>
         </dl>
     </section>
     <section class="app-card" aria-labelledby="roster-heading">
         <h2 id="roster-heading">年度別選手一覧</h2>
-        <form method="get" th:action="@{/mlb/team/{teamId}(teamId=${teamId})}">
+        <form class="team-season-form" method="get" th:action="@{/mlb/team/{teamId}(teamId=${teamId})}">
             <label for="season" class="app-form-label">年度：</label>
             <input type="number" id="season" name="season" min="1876"
                    th:max="${currentYear}" th:value="${season}" step="1" required class="app-input">
@@ -43,13 +51,24 @@
         </form>
         <p th:if="${rosterErrorMessage != null}" th:text="${rosterErrorMessage}" class="app-alert app-alert-error" role="alert"></p>
         <th:block th:if="${rosterPlayers != null}">
+            <p class="team-roster-total" th:text="${'全' + #lists.size(rosterPlayers) + '名'}"></p>
+            <div class="team-roster-tools" hidden>
+                <label class="app-form-label" for="player-search">選手名</label>
+                <input class="app-input" id="player-search" type="search" autocomplete="off">
+                <label class="app-form-label" for="position-filter">ポジション</label>
+                <select class="app-select" id="position-filter"><option value="">全ポジション</option></select>
+                <button class="app-button app-button-secondary" id="clear-roster-filters" type="button">クリア</button>
+            </div>
+            <p class="team-roster-count" aria-live="polite" hidden></p>
+            <p class="app-empty" id="roster-no-results" hidden>検索条件に一致する選手がいません。</p>
             <p th:if="${#lists.isEmpty(rosterPlayers)}" class="app-empty">指定年度の選手情報がありません。</p>
             <div class="app-table-scroll" tabindex="0" role="region" aria-label="年度別選手一覧"
                  th:unless="${#lists.isEmpty(rosterPlayers)}">
                 <table class="yearly-stats app-table">
                     <thead><tr><th scope="col" class="app-table-center">背番号</th><th scope="col">選手名</th><th scope="col">ポジション</th></tr></thead>
                     <tbody>
-                        <tr th:each="player : ${rosterPlayers}">
+                        <tr th:each="player : ${rosterPlayers}"
+                            th:attr="data-player-name=${player.playerName},data-position=${player.position}">
                             <td th:text="${player.jerseyNumber}" class="app-table-center"></td>
                             <td>
                                 <a th:if="${player.playerId != null and player.playerId > 0}"

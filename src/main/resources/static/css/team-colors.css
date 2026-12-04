@@ -1,0 +1,37 @@
+/* 球団のteamIdごとに再利用可能なテーマ色を定義します。 */
+.team-theme {
+    --team-primary: #152B45;
+    --team-secondary: #61758B;
+    --team-on-primary: #FFFFFF;
+    --team-tint: #E7F0FA;
+}
+.team-id-110 { --team-primary:#DF4601; --team-secondary:#27251F; --team-on-primary:#0C0A08; --team-tint:#FCE9E0; }
+.team-id-111 { --team-primary:#BD3039; --team-secondary:#0C2340; --team-on-primary:#FFFFFF; --team-tint:#F9E8E9; }
+.team-id-147 { --team-primary:#003087; --team-secondary:#E4002C; --team-on-primary:#FFFFFF; --team-tint:#E5ECF7; }
+.team-id-139 { --team-primary:#092C5C; --team-secondary:#8FBCE6; --team-on-primary:#FFFFFF; --team-tint:#E7EDF5; }
+.team-id-141 { --team-primary:#134A8E; --team-secondary:#E8291C; --team-on-primary:#FFFFFF; --team-tint:#E8EEF7; }
+.team-id-145 { --team-primary:#27251F; --team-secondary:#C4CED4; --team-on-primary:#FFFFFF; --team-tint:#ECEBEA; }
+.team-id-114 { --team-primary:#00385D; --team-secondary:#E31937; --team-on-primary:#FFFFFF; --team-tint:#E5EDF2; }
+.team-id-116 { --team-primary:#0C2340; --team-secondary:#FA4616; --team-on-primary:#FFFFFF; --team-tint:#E7EBF0; }
+.team-id-118 { --team-primary:#004687; --team-secondary:#BD9B60; --team-on-primary:#FFFFFF; --team-tint:#E5EDF5; }
+.team-id-142 { --team-primary:#002B5C; --team-secondary:#D31145; --team-on-primary:#FFFFFF; --team-tint:#E5EAF1; }
+.team-id-133 { --team-primary:#003831; --team-secondary:#EFB21E; --team-on-primary:#FFFFFF; --team-tint:#E5ECEB; }
+.team-id-117 { --team-primary:#002D62; --team-secondary:#EB6E1F; --team-on-primary:#FFFFFF; --team-tint:#E5EAF1; }
+.team-id-108 { --team-primary:#BA0021; --team-secondary:#003263; --team-on-primary:#FFFFFF; --team-tint:#F8E5E9; }
+.team-id-136 { --team-primary:#005C5C; --team-secondary:#C4CED4; --team-on-primary:#FFFFFF; --team-tint:#E5EEEE; }
+.team-id-140 { --team-primary:#003278; --team-secondary:#C0111F; --team-on-primary:#FFFFFF; --team-tint:#E5EAF4; }
+.team-id-144 { --team-primary:#CE1141; --team-secondary:#13274F; --team-on-primary:#FFFFFF; --team-tint:#F8E5EB; }
+.team-id-146 { --team-primary:#00A3E0; --team-secondary:#EF3340; --team-on-primary:#152B45; --team-tint:#E5F0F4; }
+.team-id-121 { --team-primary:#002D72; --team-secondary:#FF5910; --team-on-primary:#FFFFFF; --team-tint:#E5EAF1; }
+.team-id-143 { --team-primary:#E81828; --team-secondary:#002D72; --team-on-primary:#FFFFFF; --team-tint:#FCE6E8; }
+.team-id-120 { --team-primary:#AB0003; --team-secondary:#14225A; --team-on-primary:#FFFFFF; --team-tint:#F5E5E5; }
+.team-id-112 { --team-primary:#0E3386; --team-secondary:#CC3433; --team-on-primary:#FFFFFF; --team-tint:#E6EAF4; }
+.team-id-113 { --team-primary:#C6011F; --team-secondary:#27251F; --team-on-primary:#FFFFFF; --team-tint:#F8E5E8; }
+.team-id-158 { --team-primary:#12284B; --team-secondary:#FFC52F; --team-on-primary:#FFFFFF; --team-tint:#E6E9EF; }
+.team-id-134 { --team-primary:#FDB827; --team-secondary:#27251F; --team-on-primary:#27251F; --team-tint:#F5F0E0; }
+.team-id-138 { --team-primary:#C41E3A; --team-secondary:#0C2340; --team-on-primary:#FFFFFF; --team-tint:#F8E5E9; }
+.team-id-109 { --team-primary:#A71930; --team-secondary:#E3D4AD; --team-on-primary:#FFFFFF; --team-tint:#F5E7E9; }
+.team-id-115 { --team-primary:#33006F; --team-secondary:#C4CED4; --team-on-primary:#FFFFFF; --team-tint:#EBE5F2; }
+.team-id-119 { --team-primary:#005A9C; --team-secondary:#EF3E42; --team-on-primary:#FFFFFF; --team-tint:#E7F0FA; }
+.team-id-135 { --team-primary:#2F241D; --team-secondary:#FFC425; --team-on-primary:#FFFFFF; --team-tint:#ECE9E7; }
+.team-id-137 { --team-primary:#FD5A1E; --team-secondary:#27251F; --team-on-primary:#27251F; --team-tint:#FCE9E2; }

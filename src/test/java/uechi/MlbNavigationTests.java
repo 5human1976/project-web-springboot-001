@@ -567,9 +567,17 @@ class MlbNavigationTests {
                 + "\"\\s+aria-current=\"page\"").matcher(sidebar).find());
 
         // プロフィールの有無によらずロスターカードと年度フォームを表示します。
-        assertEquals(model.get("teamProfile") != null, rendered.contains("aria-label=\"チーム基本情報\""));
+        assertEquals(model.get("teamProfile") != null, rendered.contains("id=\"team-profile-heading\""));
+        assertEquals(model.get("teamProfile") != null, rendered.contains("aria-label=\"チームタイトル\""));
         assertTrue(rendered.contains("<section class=\"app-card\" aria-labelledby=\"roster-heading\">"));
-        assertTrue(rendered.contains("<form method=\"get\" action=\"/mlb/team/" + model.get("teamId") + "\">"));
+        assertTrue(Pattern.compile("href=\"/css/layout\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/components\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/team-colors\\.css\">\\s*"
+                + "<link rel=\"stylesheet\" href=\"/css/pages/team-detail\\.css\">")
+                .matcher(rendered).find());
+        assertTrue(rendered.contains("<script src=\"/js/team-detail.js\" defer></script>"));
+        assertTrue(rendered.contains("<form class=\"team-season-form\" method=\"get\" action=\"/mlb/team/"
+                + model.get("teamId") + "\">"));
         assertTrue(Pattern.compile("type=\"number\" id=\"season\" name=\"season\" min=\"1876\"\\s+max=\""
                 + currentTeamYear() + "\"").matcher(rendered).find());
         assertTrue(rendered.contains("step=\"1\" required"));
@@ -579,6 +587,43 @@ class MlbNavigationTests {
     private int currentTeamYear() {
         // 年度フォームが採用する日本時間の現在年を取得します。
         return java.time.LocalDate.now(java.time.ZoneId.of("Asia/Tokyo")).getYear();
+    }
+
+    @ParameterizedTest
+    @ValueSource(longs = {108L, 119L, 999L})
+    void teamTitleUsesProfileIdAndEscapesApiText(long id) throws Exception {
+        // 既知球団と未定義IDで同じテーマクラスを生成し、API文字列を安全に表示します。
+        when(teams.getTeamProfile(id)).thenReturn(
+                new MlbTeamProfile(id, "<em>Team</em>", "ABC", "NL", "Division", "Ballpark"));
+        when(teams.getTeamRoster(id, 2025)).thenReturn(List.of(
+                new MlbTeamRosterPlayer(null, "A & B <em>", "00", "Two-Way Player"),
+                new MlbTeamRosterPlayer(10L, "Player", "1", "-")));
+        var result = page("/mlb/team/" + id + "?season=2025");
+        assertTeamLayout(result);
+        String rendered = html(result);
+        assertTrue(rendered.contains("class=\"app-card team-theme team-hero team-id-" + id + "\""));
+        assertTrue(rendered.contains("<h2>&lt;em&gt;Team&lt;/em&gt;</h2>"));
+        assertTrue(rendered.contains("<span>ABC</span>"));
+        assertTrue(rendered.contains("<span>Division</span>"));
+        assertTrue(rendered.contains("class=\"team-venue\">Ballpark</p>"));
+        assertTrue(rendered.contains("class=\"team-roster-total\">全2名</p>"));
+        assertTrue(rendered.contains("data-player-name=\"A &amp; B &lt;em&gt;\""));
+        assertTrue(rendered.contains("data-position=\"Two-Way Player\""));
+        assertTrue(rendered.contains("data-position=\"-\""));
+        assertEquals(1, links(rendered, "/mlb/player/").size());
+    }
+
+    @Test
+    void teamColorStylesheetDefinesEachMajorLeagueIdOnce() throws Exception {
+        // 配信されるCSSから4色を持つ球団定義を読み取り、IDの漏れや重複を検出します。
+        String styles = html(mvc.perform(get("/css/team-colors.css")).andExpect(status().isOk()).andReturn());
+        assertTrue(styles.contains(".team-theme {"));
+        assertTrue(styles.contains("--team-primary: #152B45;"));
+        var definitions = Pattern.compile("\\.team-id-(\\d+) \\{ --team-primary:#[\\dA-F]{6}; "
+                + "--team-secondary:#[\\dA-F]{6}; --team-on-primary:#[\\dA-F]{6}; --team-tint:#[\\dA-F]{6}; \\}")
+                .matcher(styles).results().map(match -> Integer.parseInt(match.group(1))).sorted().toList();
+        assertEquals(List.of(108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121,
+                133, 134, 135, 136, 137, 138, 139, 140, 141, 142, 143, 144, 145, 146, 147, 158), definitions);
     }
 
     @ParameterizedTest
@@ -593,8 +638,10 @@ class MlbNavigationTests {
                 new MlbTeamRosterPlayer(-1L, "Negative ID", "-", "-")));
         String team = html(page("/mlb/team/119" + query));
         assertTrue(team.contains("value=\"" + year + "\" step=\"1\" required"));
-        assertEquals(2, Pattern.compile("<section class=\"app-card\"").matcher(team).results().count());
+        assertEquals(3, Pattern.compile("<section class=\"app-card(?: |\")").matcher(team).results().count());
         assertTrue(team.contains("<h2>Dodgers</h2>"));
+        assertTrue(team.contains("team-id-119"));
+        assertTrue(team.contains("全4名"));
         assertTrue(team.contains("<dt>チームID</dt><dd>119</dd>"));
         assertTrue(team.contains("<dt>略称</dt><dd>LAD</dd>"));
         assertTrue(team.contains("<dt>リーグ</dt><dd>NL</dd>"));
@@ -631,6 +678,8 @@ class MlbNavigationTests {
         assertEquals(profileFails, rendered.contains("role=\"alert\">チーム基本情報の取得に失敗しました。"));
         assertEquals(rosterFails, rendered.contains("role=\"alert\">年度別選手一覧の取得に失敗しました。"));
         assertEquals(!rosterFails, rendered.contains("class=\"app-table-scroll\""));
+        assertEquals(!rosterFails, rendered.contains("class=\"team-roster-total\">全1名</p>"));
+        assertEquals(!profileFails, rendered.contains("team-id-119"));
         assertTrue(rendered.contains("value=\"2024\" step=\"1\" required"));
         assertOnlyReturn(rendered, "← 順位表へ戻る", "/mlb/standings?season=2024");
     }
@@ -645,6 +694,7 @@ class MlbNavigationTests {
         assertTrue(rendered.contains("<h2>Dodgers</h2>"));
         assertTrue(rendered.contains("role=\"alert\">年度は1876年から"));
         assertFalse(rendered.contains("class=\"app-table-scroll\""));
+        assertFalse(rendered.contains("class=\"team-roster-total\""));
         assertOnlyReturn(rendered, "← 試合一覧へ戻る", "/mlb");
     }
 
@@ -654,6 +704,7 @@ class MlbNavigationTests {
         when(teams.getTeamRoster(119, 2023)).thenReturn(List.of());
         String rendered = html(page("/mlb/team/119?season=2023&from=standings"));
         assertTrue(rendered.contains("指定年度の選手情報がありません。"));
+        assertTrue(rendered.contains("class=\"team-roster-total\">全0名</p>"));
         assertTrue(rendered.contains("value=\"2023\" step=\"1\" required"));
         assertTrue(rendered.contains("name=\"from\" value=\"standings\""));
         assertFalse(rendered.contains("<table"));

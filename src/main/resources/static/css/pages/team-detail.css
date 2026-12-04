@@ -1,0 +1,53 @@
+/* 球団タイトルと基本情報をカード内幅に合わせて配置します。 */
+.app-main > .app-button-secondary { margin-top: var(--app-space); }
+.team-hero {
+    background: var(--team-primary);
+    color: var(--team-on-primary);
+    padding: var(--app-space);
+}
+.team-hero h2 { margin: var(--app-space-sm) 0; font-size: 32px; overflow-wrap: anywhere; }
+.team-eyebrow, .team-summary, .team-venue { margin: 0; overflow-wrap: anywhere; }
+.team-eyebrow, .team-summary { font-size: var(--app-font-size-small); }
+.team-venue { margin-top: var(--app-space-sm); }
+.team-profile { container: team-profile / inline-size; }
+.team-profile-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--app-space-sm);
+    margin: 0;
+}
+.team-profile-grid > div {
+    min-width: 0;
+    padding: var(--app-space-sm);
+    background: var(--app-main-bg);
+    border-radius: var(--app-control-radius);
+}
+.team-profile-grid dt { font-weight: 700; }
+.team-profile-grid dd { margin: var(--app-space-xs) 0 0; overflow-wrap: anywhere; }
+@container team-profile (min-width: 500px) {
+    .team-profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container team-profile (min-width: 900px) {
+    .team-profile-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+/* 操作部品を折り返し、絞り込み後の表示行にも交互の背景色を付けます。 */
+[aria-labelledby="roster-heading"] { container: team-roster / inline-size; }
+.team-season-form, .team-roster-tools {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--app-space-sm);
+    margin-bottom: var(--app-space-md);
+}
+.team-roster-total { font-weight: 700; }
+.team-roster-tools[hidden] { display: none; }
+.team-roster-count:empty { margin: 0; }
+.yearly-stats { width: 100%; }
+.yearly-stats .app-table-center { width: 6rem; }
+.yearly-stats tbody tr:nth-child(odd of :not([hidden])) { background: var(--app-card-bg); }
+.yearly-stats tbody tr:nth-child(even of :not([hidden])) { background: var(--app-main-bg); }
+.yearly-stats tbody tr:hover { background: var(--app-table-hover-bg); }
+@container team-roster (max-width: 520px) {
+    .team-roster-tools { align-items: stretch; flex-direction: column; }
+}

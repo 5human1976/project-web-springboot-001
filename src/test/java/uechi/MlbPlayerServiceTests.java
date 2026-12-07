@@ -25,7 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 選手Serviceの年齢・単位変換と独立したエラー処理を確認するクラスです。
  *
  * 【作成日】2026-11-28
- * 【最終更新日】2026-12-05
+ * 【最終更新日】2026-12-07
  *
  * @author masa
  * @version 1.0
@@ -132,7 +132,7 @@ class MlbPlayerServiceTests {
             }
             var model = new ExtendedModelMap();
             var controller = new MlbController(api, standings, team, player, mock(MlbPostseasonService.class));
-            assertEquals("mlb-player", controller.player(660271, 119L, 2025, "standings", null,
+            assertEquals("mlb-player", controller.player(660271, 119L, 2025, "standings", null, null, null,
                     824474L, LocalDate.of(2026, 8, 21), model));
             assertEquals(failed == 0, model.containsAttribute("errorMessage"));
             assertEquals(failed == 1, model.containsAttribute("hittingErrorMessage"));

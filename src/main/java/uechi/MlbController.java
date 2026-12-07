@@ -2,9 +2,15 @@ package uechi;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -22,11 +28,12 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * /mlbへのGETリクエストに対してMLB試合情報の画面を表示するクラスです。
  * 対象日の試合一覧や指定された試合の詳細情報を取得し、Thymeleafの画面に渡します。
  * 選手詳細画面にはプロフィールと元のチームや試合へ戻るための情報を渡します。
+ * チーム一覧画面ではリーグ・地区の初期条件を検証し、球団情報を6地区へ分類して渡します。
  * 順位表画面では指定年度を検証し、年度別の地区順位と年度の選択肢を渡します。
  * ポストシーズン画面では対応年度を検証してトーナメントの表示情報を渡し、詳細画面との往復で選択年度を保持します。
  *
  * 【作成日】2026-10-21
- * 【最終更新日】2026-12-05
+ * 【最終更新日】2026-12-07
  *
  * @author masa
  * @version 1.0
@@ -35,6 +42,24 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class MlbController {
 
     private static final int DEFAULT_POSTSEASON_SEASON = 2025;
+
+    // チーム一覧の検索条件として受け付ける値を定義します。
+    private static final Set<String> TEAM_LEAGUE_FILTERS = Set.of("all", "AL", "NL");
+    private static final Set<String> TEAM_DIVISION_FILTERS = Set.of("all", "west", "central", "east");
+    private static final List<TeamDivisionDefinition> TEAM_DIVISION_ORDER = List.of(
+            new TeamDivisionDefinition("AL", "American League", "west", "西", 103, 200),
+            new TeamDivisionDefinition("AL", "American League", "central", "中", 103, 202),
+            new TeamDivisionDefinition("AL", "American League", "east", "東", 103, 201),
+            new TeamDivisionDefinition("NL", "National League", "west", "西", 104, 203),
+            new TeamDivisionDefinition("NL", "National League", "central", "中", 104, 205),
+            new TeamDivisionDefinition("NL", "National League", "east", "東", 104, 204));
+
+    // application.propertiesで設定するリーグ・地区の初期条件を保持します。
+    @Value("${mlb.teams.default-league:all}")
+    private String defaultTeamLeague;
+
+    @Value("${mlb.teams.default-division:all}")
+    private String defaultTeamDivision;
 
     // MLB試合情報の取得を担当するServiceを保持します。
     private final MlbGameService mlbGameService;
@@ -69,6 +94,129 @@ public class MlbController {
         this.mlbTeamService = mlbTeamService;
         this.mlbPlayerService = mlbPlayerService;
         this.mlbPostseasonService = mlbPostseasonService;
+    }
+
+    /**
+     * MLB球団をリーグ・地区別に分類し、チーム一覧画面の表示情報を渡します。
+     * 検索条件は画面内で利用できるよう保持し、一覧データ自体は絞り込みで削除しません。
+     *
+     * @param league リーグ条件。未指定・不正値は設定値またはallを使用
+     * @param division 地区条件。未指定・不正値は設定値またはallを使用
+     * @param model 画面へ渡すデータを保持するモデル
+     * @return チーム一覧のビュー名
+     */
+    @GetMapping("/mlb/teams")
+    public String teams(
+            @RequestParam(name = "league", required = false) String league,
+            @RequestParam(name = "division", required = false) String division,
+            Model model) {
+        // URL条件を優先し、不正なURL値と設定値はそれぞれ独立して標準値へ戻します。
+        String selectedLeague = selectFilter(league, defaultTeamLeague, TEAM_LEAGUE_FILTERS, true);
+        String selectedDivision = selectFilter(division, defaultTeamDivision, TEAM_DIVISION_FILTERS, false);
+        model.addAttribute("selectedLeague", selectedLeague);
+        model.addAttribute("selectedDivision", selectedDivision);
+
+        try {
+            // 球団一覧を一度だけ取得し、全件数・一貫した応答年度・地区グループを設定します。
+            List<MlbTeamSummary> teams = mlbTeamService.getTeams();
+            model.addAttribute("teamGroups", buildTeamGroups(teams));
+            model.addAttribute("teamCount", teams.size());
+            model.addAttribute("season", consistentTeamSeason(teams));
+        } catch (IllegalStateException e) {
+            // API失敗時は条件を保持した空の表示構造と、明示的なエラーを返します。
+            model.addAttribute("teamGroups", buildTeamGroups(List.of()));
+            model.addAttribute("teamCount", 0);
+            model.addAttribute("season", null);
+            model.addAttribute("errorMessage", "MLB球団一覧の取得に失敗しました。");
+        }
+
+        // HTMLテンプレート実装工程で使用するビュー名を返します。
+        return "mlb-teams";
+    }
+
+    private String selectFilter(String requested, String configured, Set<String> validValues, boolean uppercase) {
+        // URL値が有効であれば設定値より優先して返します。
+        String normalizedRequest = normalizeFilter(requested, uppercase);
+        if (validValues.contains(normalizedRequest)) {
+            return normalizedRequest;
+        }
+
+        // URL値が未指定または不正なら、独立に検証した設定値を返します。
+        String normalizedSetting = normalizeFilter(configured, uppercase);
+        return validValues.contains(normalizedSetting) ? normalizedSetting : "all";
+    }
+
+    private String normalizeFilter(String value, boolean uppercase) {
+        // 空白を除去し、条件種別に応じて大文字または小文字へ統一します。
+        if (value == null || value.isBlank()) {
+            return "";
+        }
+        String normalized = value.strip();
+        return uppercase ? normalized.toUpperCase(java.util.Locale.ROOT)
+                : normalized.toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private List<MlbTeamGroup> buildTeamGroups(List<MlbTeamSummary> teams) {
+        // 6地区の規定順と分類不明用の球団リストを用意します。
+        Map<String, List<MlbTeamSummary>> buckets = new LinkedHashMap<>();
+        for (TeamDivisionDefinition definition : TEAM_DIVISION_ORDER) {
+            buckets.put(definition.key(), new ArrayList<>());
+        }
+        List<MlbTeamSummary> unknownTeams = new ArrayList<>();
+
+        // リーグIDと地区IDの組み合わせが既知のものだけを地区へ割り当てます。
+        for (MlbTeamSummary team : teams) {
+            TeamDivisionDefinition match = TEAM_DIVISION_ORDER.stream()
+                    .filter(definition -> definition.leagueId() == team.getLeagueId()
+                            && definition.divisionId() == team.getDivisionId())
+                    .findFirst().orElse(null);
+            if (match == null) {
+                unknownTeams.add(team);
+            } else {
+                buckets.get(match.key()).add(team);
+            }
+        }
+
+        // Serviceの返却順に依存しないよう、地区内を正式名称とIDの昇順にします。
+        Comparator<MlbTeamSummary> teamOrder = Comparator.comparing(MlbTeamSummary::getName)
+                .thenComparingLong(MlbTeamSummary::getTeamId);
+        buckets.values().forEach(bucket -> bucket.sort(teamOrder));
+        unknownTeams.sort(teamOrder);
+
+        // 6地区を指定順に作成し、未知の分類がある場合だけ末尾へ追加します。
+        List<MlbTeamGroup> groups = new ArrayList<>();
+        for (TeamDivisionDefinition definition : TEAM_DIVISION_ORDER) {
+            groups.add(new MlbTeamGroup(definition.leagueKey(), definition.leagueName(),
+                    definition.divisionKey(), definition.divisionName(), definition.leagueId(),
+                    definition.divisionId(), buckets.get(definition.key())));
+        }
+        if (!unknownTeams.isEmpty()) {
+            groups.add(new MlbTeamGroup("unknown", "分類不明", "unknown", "分類不明",
+                    null, null, unknownTeams));
+        }
+        return List.copyOf(groups);
+    }
+
+    private Integer consistentTeamSeason(List<MlbTeamSummary> teams) {
+        // 空一覧または年度欠損がある場合は応答年度を特定しません。
+        if (teams.isEmpty() || teams.getFirst().getSeason() == null) {
+            return null;
+        }
+        Integer season = teams.getFirst().getSeason();
+
+        // 全球団の年度が同じ場合だけ単一年度として返します。
+        if (teams.stream().anyMatch(team -> !season.equals(team.getSeason()))) {
+            return null;
+        }
+        return season;
+    }
+
+    private record TeamDivisionDefinition(String leagueKey, String leagueName, String divisionKey,
+            String divisionName, int leagueId, int divisionId) {
+        // リーグと地区IDの正しい組み合わせおよび表示順を保持します。
+        private String key() {
+            return leagueKey + ":" + divisionKey;
+        }
     }
 
     /**
@@ -149,6 +297,8 @@ public class MlbController {
      * @param teamId 戻り先のチームID。未指定の場合はnull
      * @param season チーム詳細で選択した年度。未指定の場合はnull
      * @param from 戻り先の判定に使用する遷移元。順位表からの場合はstandings
+     * @param league チーム一覧のリーグ絞り込み。from=teamsの場合に検証して保持
+     * @param division チーム一覧の地区絞り込み。from=teamsの場合に検証して保持
      * @param postseasonSeason ポストシーズンの年度。未指定または不正な場合は無効
      * @param gamePk 戻り先の試合ID。未指定の場合はnull
      * @param targetDate 一覧へ戻る際の検索対象日。未指定の場合はnull
@@ -161,6 +311,8 @@ public class MlbController {
             @RequestParam(name = "teamId", required = false) Long teamId,
             @RequestParam(name = "season", required = false) Integer season,
             @RequestParam(name = "from", required = false) String from,
+            @RequestParam(name = "league", required = false) String league,
+            @RequestParam(name = "division", required = false) String division,
             @RequestParam(name = "postseasonSeason", required = false) String postseasonSeason,
             @RequestParam(name = "gamePk", required = false) Long gamePk,
             @RequestParam(name = "targetDate", required = false)
@@ -171,6 +323,7 @@ public class MlbController {
         model.addAttribute("teamId", teamId);
         model.addAttribute("season", season);
         preparePostseasonNavigation(from, postseasonSeason, model);
+        prepareTeamListNavigation(from, league, division, model);
         model.addAttribute("gamePk", gamePk);
         model.addAttribute("targetDate", targetDate);
 
@@ -217,6 +370,8 @@ public class MlbController {
      * @param teamId URLのチーム識別ID
      * @param season 指定年度。未指定の場合は対象日または現在年を使用
      * @param from 戻り先の判定に使用する遷移元。順位表からの場合はstandings
+     * @param league チーム一覧のリーグ絞り込み。from=teamsの場合に検証して保持
+     * @param division チーム一覧の地区絞り込み。from=teamsの場合に検証して保持
      * @param postseasonSeason ポストシーズンの年度。ロスター年度とは独立して検証します。
      * @param gamePk 戻り先の試合ID
      * @param targetDate 一覧へ戻る際の検索対象日
@@ -228,6 +383,8 @@ public class MlbController {
             @PathVariable("teamId") long teamId,
             @RequestParam(name = "season", required = false) String season,
             @RequestParam(name = "from", required = false) String from,
+            @RequestParam(name = "league", required = false) String league,
+            @RequestParam(name = "division", required = false) String division,
             @RequestParam(name = "postseasonSeason", required = false) String postseasonSeason,
             @RequestParam(name = "gamePk", required = false) Long gamePk,
             @RequestParam(name = "targetDate", required = false)
@@ -242,6 +399,7 @@ public class MlbController {
         model.addAttribute("targetDate", targetDate);
         model.addAttribute("season", selectedSeason);
         preparePostseasonNavigation(from, postseasonSeason, model);
+        prepareTeamListNavigation(from, league, division, model);
         model.addAttribute("currentYear", currentYear);
 
         try {
@@ -365,6 +523,18 @@ public class MlbController {
         model.addAttribute("from", from);
         model.addAttribute("postseasonSeason", validSeason);
         model.addAttribute("postseasonReturn", "postseason".equals(from) && validSeason != null);
+    }
+
+    private void prepareTeamListNavigation(String from, String league, String division, Model model) {
+        // チーム一覧経由の場合だけ検索条件を検証し、別の画面経路へ影響させずに保持します。
+        if ("teams".equals(from)) {
+            model.addAttribute("league", selectFilter(league, defaultTeamLeague, TEAM_LEAGUE_FILTERS, true));
+            model.addAttribute("division", selectFilter(division, defaultTeamDivision, TEAM_DIVISION_FILTERS, false));
+        } else {
+            // チーム一覧以外の既存経路では絞り込み条件を持ち込みません。
+            model.addAttribute("league", null);
+            model.addAttribute("division", null);
+        }
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)

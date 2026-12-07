@@ -14,6 +14,9 @@
             <li><a class="app-nav-link" th:href="@{/mlb/postseason}"
                    th:classappend="${activeMenu == 'postseason' ? 'is-active' : ''}"
                    th:attr="aria-current=${activeMenu == 'postseason' ? 'page' : null}">ポストシーズン</a></li>
+            <li><a class="app-nav-link" th:href="@{/mlb/teams}"
+                   th:classappend="${activeMenu == 'teams' ? 'is-active' : ''}"
+                   th:attr="aria-current=${activeMenu == 'teams' ? 'page' : null}">チーム一覧</a></li>
         </ul>
     </nav>
 </aside>

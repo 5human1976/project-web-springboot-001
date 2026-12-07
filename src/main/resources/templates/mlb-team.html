@@ -13,7 +13,7 @@
 </head>
 <body class="app-layout">
 <header th:replace="~{fragments/header :: header}"></header>
-<aside th:replace="~{fragments/sidebar :: sidebar(${from == 'standings' ? 'standings' : (gamePk != null and postseasonReturn ? 'postseason' : 'games')})}"></aside>
+<aside th:replace="~{fragments/sidebar :: sidebar(${from == 'teams' ? 'teams' : (from == 'standings' ? 'standings' : (gamePk != null and postseasonReturn ? 'postseason' : 'games'))})}"></aside>
 <main class="app-main" id="main-content" tabindex="0">
     <h1>MLB チーム詳細</h1>
     <p th:if="${errorMessage != null}" th:text="${errorMessage}" class="app-alert app-alert-error" role="alert"></p>
@@ -47,6 +47,8 @@
             <input th:if="${gamePk != null}" type="hidden" name="gamePk" th:value="${gamePk}">
             <input th:if="${targetDate != null}" type="hidden" name="targetDate" th:value="${targetDate}">
             <input th:if="${from != null}" type="hidden" name="from" th:value="${from}">
+            <input th:if="${from == 'teams'}" type="hidden" name="league" th:value="${league}">
+            <input th:if="${from == 'teams'}" type="hidden" name="division" th:value="${division}">
             <input th:if="${postseasonSeason != null}" type="hidden" name="postseasonSeason" th:value="${postseasonSeason}">
             <button type="submit" class="app-button app-button-primary">表示</button>
         </form>
@@ -72,7 +74,10 @@
                             th:attr="data-player-name=${player.playerName},data-position=${player.position}">
                             <td th:text="${player.jerseyNumber}" class="app-table-center"></td>
                             <td class="app-sticky-column">
-                                <a th:if="${player.playerId != null and player.playerId > 0}"
+                                <a th:if="${player.playerId != null and player.playerId > 0 and from == 'teams'}"
+                                   th:href="@{/mlb/player/{playerId}(playerId=${player.playerId}, teamId=${teamId}, season=${season}, from=${from}, league=${league}, division=${division}, postseasonSeason=${postseasonSeason}, gamePk=${gamePk}, targetDate=${targetDate})}"
+                                   th:text="${player.playerName}" class="app-link"></a>
+                                <a th:if="${player.playerId != null and player.playerId > 0 and from != 'teams'}"
                                    th:href="@{/mlb/player/{playerId}(playerId=${player.playerId}, teamId=${teamId}, season=${season}, from=${from}, postseasonSeason=${postseasonSeason}, gamePk=${gamePk}, targetDate=${targetDate})}"
                                    th:text="${player.playerName}" class="app-link"></a>
                                 <span th:unless="${player.playerId != null and player.playerId > 0}"
@@ -85,11 +90,13 @@
             </div>
         </th:block>
     </section>
-    <a th:if="${from == 'standings'}"
+    <a th:if="${from == 'teams'}"
+       th:href="@{/mlb/teams(league=${league},division=${division})}" class="app-button app-button-secondary">← チーム一覧へ戻る</a>
+    <a th:if="${from != 'teams' and from == 'standings'}"
        th:href="@{/mlb/standings(season=${season})}" class="app-button app-button-secondary">← 順位表へ戻る</a>
-    <a th:if="${from != 'standings' and gamePk != null}"
+    <a th:if="${from != 'teams' and from != 'standings' and gamePk != null}"
        th:href="@{/mlb/game/{gamePk}(gamePk=${gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}" class="app-button app-button-secondary">← 試合詳細へ戻る</a>
-    <a th:if="${from != 'standings' and gamePk == null}" th:href="@{/mlb}" class="app-button app-button-secondary">← 試合一覧へ戻る</a>
+    <a th:if="${from != 'teams' and from != 'standings' and gamePk == null}" th:href="@{/mlb}" class="app-button app-button-secondary">← 試合一覧へ戻る</a>
 </main>
 </body>
 </html>

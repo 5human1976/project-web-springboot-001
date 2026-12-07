@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MLB チーム一覧</title>
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/team-colors.css}">
+    <link rel="stylesheet" th:href="@{/css/pages/team-list.css}">
+    <script th:src="@{/js/layout.js}" defer></script>
+    <script th:src="@{/js/team-list.js}" defer></script>
+</head>
+<body class="app-layout">
+<header th:replace="~{fragments/header :: header}"></header>
+<aside th:replace="~{fragments/sidebar :: sidebar('teams')}"></aside>
+<main class="app-main team-list-main" id="main-content" tabindex="0">
+    <div class="team-list-heading">
+        <div>
+            <p class="team-list-eyebrow">EXPLORE MLB</p>
+            <h1>チーム一覧</h1>
+        </div>
+        <p class="team-list-season" aria-label="対象年度">
+            <span>対象年度</span>
+            <strong th:text="${season != null ? season + '年' : '年度不明'}">年度不明</strong>
+        </p>
+    </div>
+
+    <section class="app-card team-list-toolbar" aria-label="チーム一覧の絞り込み">
+        <form id="team-filter-form" class="team-filter-form" method="get" th:action="@{/mlb/teams}">
+            <div class="team-filter-field">
+                <label for="league-filter" class="app-form-label">リーグ</label>
+                <select id="league-filter" name="league" class="app-select">
+                    <option value="all" th:selected="${selectedLeague == 'all'}">すべて</option>
+                    <option value="AL" th:selected="${selectedLeague == 'AL'}">アメリカンリーグ</option>
+                    <option value="NL" th:selected="${selectedLeague == 'NL'}">ナショナルリーグ</option>
+                </select>
+            </div>
+            <div class="team-filter-field">
+                <label for="division-filter" class="app-form-label">地区</label>
+                <select id="division-filter" name="division" class="app-select">
+                    <option value="all" th:selected="${selectedDivision == 'all'}">すべて</option>
+                    <option value="west" th:selected="${selectedDivision == 'west'}">西地区</option>
+                    <option value="central" th:selected="${selectedDivision == 'central'}">中地区</option>
+                    <option value="east" th:selected="${selectedDivision == 'east'}">東地区</option>
+                </select>
+            </div>
+            <button type="submit" class="app-button app-button-primary">表示</button>
+            <a class="app-button app-button-secondary team-filter-clear" th:href="@{/mlb/teams(league='all',division='all')}">条件クリア</a>
+        </form>
+        <p class="team-list-count" aria-live="polite">
+            <strong id="visible-team-count"
+                    th:with="visibleGroups=${teamGroups.?[leagueKey == 'unknown' ? (#vars.selectedLeague == 'all' and #vars.selectedDivision == 'all') : ((#vars.selectedLeague == 'all' or leagueKey == #vars.selectedLeague) and (#vars.selectedDivision == 'all' or divisionKey == #vars.selectedDivision))]}"
+                    th:text="${#aggregates.sum(visibleGroups.![#lists.size(teams)])}">0</strong>
+            <span>/</span>
+            <span id="total-team-count" th:text="${teamCount}">0</span>
+            <span>球団を表示</span>
+        </p>
+        <p th:if="${errorMessage != null}" th:text="${errorMessage}" class="app-alert app-alert-error" role="alert"></p>
+        <p th:if="${teamCount == 0 and errorMessage == null}" class="app-empty team-list-empty">球団情報がありません。</p>
+        <p th:if="${teamCount > 0 and #aggregates.sum(teamGroups.?[leagueKey == 'unknown' ? (#vars.selectedLeague == 'all' and #vars.selectedDivision == 'all') : ((#vars.selectedLeague == 'all' or leagueKey == #vars.selectedLeague) and (#vars.selectedDivision == 'all' or divisionKey == #vars.selectedDivision))].![#lists.size(teams)]) == 0}"
+           id="team-filter-empty" class="app-empty team-list-empty">条件に一致する球団がありません。</p>
+        <p id="team-filter-empty-js" class="app-empty team-list-empty" hidden>条件に一致する球団がありません。</p>
+    </section>
+
+    <th:block th:if="${teamCount > 0}">
+        <section class="app-card team-league" aria-labelledby="al-heading" data-league-section="AL">
+            <div class="team-league-heading">
+                <div>
+                    <p class="team-list-eyebrow">AMERICAN LEAGUE</p>
+                    <h2 id="al-heading">アメリカンリーグ</h2>
+                </div>
+                <span class="team-league-code" aria-hidden="true">AL</span>
+            </div>
+            <div class="team-divisions">
+                <section class="team-division" th:each="group : ${teamGroups}" th:if="${group.leagueKey == 'AL'}"
+                         th:attr="data-league=${group.leagueKey},data-division=${group.divisionKey}"
+                         th:hidden="${#lists.isEmpty(group.teams) or (selectedLeague != 'all' and selectedLeague != group.leagueKey) or (selectedDivision != 'all' and selectedDivision != group.divisionKey)}">
+                    <h3 th:text="${group.divisionName + '地区'}">西地区</h3>
+                    <div class="team-card-grid">
+                        <a class="team-card team-theme" th:each="team : ${group.teams}"
+                           th:classappend="${'team-id-' + team.teamId}"
+                           data-team-card="true" th:attr="data-team-id=${team.teamId}"
+                           th:href="@{/mlb/team/{teamId}(teamId=${team.teamId},from='teams',league=${selectedLeague},division=${selectedDivision})}">
+                            <span class="team-card-mark" aria-hidden="true"
+                                  th:text="${team.abbreviation != null and team.abbreviation != '-' ? team.abbreviation : (team.shortName != null and team.shortName != '-' ? team.shortName : team.name)}">TEAM</span>
+                            <span class="team-card-copy">
+                                <strong class="team-card-nickname"
+                                        th:text="${team.teamName != null and team.teamName != '-' ? team.teamName : (team.name != null and team.name != '-' ? team.name : (team.abbreviation != null and team.abbreviation != '-' ? team.abbreviation : '名称不明'))}">Team name</strong>
+                                <span class="team-card-name" th:text="${team.name != null and team.name != '-' ? team.name : (team.shortName != null and team.shortName != '-' ? team.shortName : '名称不明')}">Formal team name</span>
+                            </span>
+                            <span class="team-card-arrow" aria-hidden="true">›</span>
+                        </a>
+                    </div>
+                </section>
+            </div>
+        </section>
+
+        <section class="app-card team-league" aria-labelledby="nl-heading" data-league-section="NL">
+            <div class="team-league-heading">
+                <div>
+                    <p class="team-list-eyebrow">NATIONAL LEAGUE</p>
+                    <h2 id="nl-heading">ナショナルリーグ</h2>
+                </div>
+                <span class="team-league-code" aria-hidden="true">NL</span>
+            </div>
+            <div class="team-divisions">
+                <section class="team-division" th:each="group : ${teamGroups}" th:if="${group.leagueKey == 'NL'}"
+                         th:attr="data-league=${group.leagueKey},data-division=${group.divisionKey}"
+                         th:hidden="${#lists.isEmpty(group.teams) or (selectedLeague != 'all' and selectedLeague != group.leagueKey) or (selectedDivision != 'all' and selectedDivision != group.divisionKey)}">
+                    <h3 th:text="${group.divisionName + '地区'}">西地区</h3>
+                    <div class="team-card-grid">
+                        <a class="team-card team-theme" th:each="team : ${group.teams}"
+                           th:classappend="${'team-id-' + team.teamId}"
+                           data-team-card="true" th:attr="data-team-id=${team.teamId}"
+                           th:href="@{/mlb/team/{teamId}(teamId=${team.teamId},from='teams',league=${selectedLeague},division=${selectedDivision})}">
+                            <span class="team-card-mark" aria-hidden="true"
+                                  th:text="${team.abbreviation != null and team.abbreviation != '-' ? team.abbreviation : (team.shortName != null and team.shortName != '-' ? team.shortName : team.name)}">TEAM</span>
+                            <span class="team-card-copy">
+                                <strong class="team-card-nickname"
+                                        th:text="${team.teamName != null and team.teamName != '-' ? team.teamName : (team.name != null and team.name != '-' ? team.name : (team.abbreviation != null and team.abbreviation != '-' ? team.abbreviation : '名称不明'))}">Team name</strong>
+                                <span class="team-card-name" th:text="${team.name != null and team.name != '-' ? team.name : (team.shortName != null and team.shortName != '-' ? team.shortName : '名称不明')}">Formal team name</span>
+                            </span>
+                            <span class="team-card-arrow" aria-hidden="true">›</span>
+                        </a>
+                    </div>
+                </section>
+            </div>
+        </section>
+
+        <section class="app-card team-league team-unknown" aria-labelledby="unknown-heading"
+                 th:if="${!#lists.isEmpty(teamGroups.?[leagueKey == 'unknown'])}"
+                 th:hidden="${selectedLeague != 'all' or selectedDivision != 'all'}">
+            <div class="team-league-heading">
+                <div><p class="team-list-eyebrow">UNCLASSIFIED</p><h2 id="unknown-heading">分類不明</h2></div>
+            </div>
+            <div class="team-card-grid team-card-grid-wide">
+                <a class="team-card team-theme" th:each="team : ${teamGroups.?[leagueKey == 'unknown'].get(0).teams}"
+                   th:classappend="${'team-id-' + team.teamId}"
+                   data-team-card="true" th:attr="data-team-id=${team.teamId},data-league='unknown',data-division='unknown'"
+                   th:href="@{/mlb/team/{teamId}(teamId=${team.teamId},from='teams',league=${selectedLeague},division=${selectedDivision})}">
+                    <span class="team-card-mark" aria-hidden="true"
+                          th:text="${team.abbreviation != null and team.abbreviation != '-' ? team.abbreviation : (team.shortName != null and team.shortName != '-' ? team.shortName : team.name)}">TEAM</span>
+                    <span class="team-card-copy">
+                        <strong class="team-card-nickname"
+                                th:text="${team.teamName != null and team.teamName != '-' ? team.teamName : (team.name != null and team.name != '-' ? team.name : (team.abbreviation != null and team.abbreviation != '-' ? team.abbreviation : '名称不明'))}">Team name</strong>
+                        <span class="team-card-name" th:text="${team.name != null and team.name != '-' ? team.name : (team.shortName != null and team.shortName != '-' ? team.shortName : '名称不明')}">Formal team name</span>
+                    </span>
+                    <span class="team-card-arrow" aria-hidden="true">›</span>
+                </a>
+            </div>
+        </section>
+    </th:block>
+</main>
+</body>
+</html>

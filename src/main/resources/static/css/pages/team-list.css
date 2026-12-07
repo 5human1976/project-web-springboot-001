@@ -1,0 +1,171 @@
+/* 球団一覧画面専用の見出し、絞り込み、地区グリッド、カードを整えます。 */
+.team-list-main > h1 { text-wrap: balance; }
+
+.team-list-heading,
+.team-league-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--app-space-md);
+}
+
+.team-list-heading { margin-bottom: 12px; }
+.team-list-heading h1,
+.team-league-heading h2 { margin: 0; }
+
+.team-list-eyebrow {
+    margin: 0 0 var(--app-space-xs);
+    color: var(--app-muted);
+    font-size: var(--app-font-size-small);
+    font-weight: 700;
+    letter-spacing: .12em;
+}
+
+.team-list-season {
+    display: grid;
+    gap: var(--app-space-xs);
+    margin: 0;
+    padding: var(--app-space-sm) var(--app-space-md);
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-radius);
+    background: var(--app-card-bg);
+    text-align: right;
+}
+.team-list-season span { color: var(--app-muted); font-size: var(--app-font-size-small); }
+.team-list-season strong { font-size: 18px; }
+
+.team-list-toolbar { margin-bottom: var(--app-card-gap); }
+.team-filter-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: var(--app-nav-space);
+}
+.team-filter-field { display: grid; gap: var(--app-space-xs); min-width: min(220px, 100%); }
+.team-filter-clear { white-space: nowrap; }
+.team-list-count { margin: var(--app-space-sm) 0 0; color: var(--app-muted); }
+.team-list-count strong { color: var(--app-text); font-size: 1.25em; font-variant-numeric: tabular-nums; }
+.team-list-empty { margin: var(--app-space-md) 0 0; }
+
+.team-league {
+    container: team-league / inline-size;
+    margin-bottom: 20px;
+}
+.team-league-heading {
+    padding-bottom: var(--app-space-md);
+    border-bottom: 1px solid var(--app-border);
+}
+.team-league-code {
+    color: var(--app-accent);
+    font-size: clamp(30px, 5vw, 52px);
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: .04em;
+}
+
+.team-divisions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+    gap: var(--app-space-md);
+    padding-top: var(--app-space-md);
+}
+.team-division { min-width: 0; }
+.team-division h3 {
+    margin: 0 0 var(--app-space-sm);
+    padding-inline-start: var(--app-space-sm);
+    border-inline-start: 3px solid var(--app-accent);
+    font-size: var(--app-font-size-h3);
+}
+.team-card-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--app-space-sm);
+}
+.team-card-grid-wide { grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); }
+
+/* チームカラーをアクセントに使い、文字と背景のコントラストを保ちます。 */
+.team-card {
+    display: grid;
+    box-sizing: border-box;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--app-space-sm);
+    min-width: 0;
+    min-height: 60px;
+    padding: 6px var(--app-space-sm);
+    border: 1px solid var(--app-border);
+    border-inline-start: 4px solid var(--team-primary);
+    border-radius: var(--app-radius);
+    color: var(--app-text);
+    background: var(--app-card-bg);
+    text-decoration: none;
+    transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease;
+}
+.team-card:hover {
+    border-color: var(--team-secondary);
+    box-shadow: 0 4px 12px rgb(21 43 69 / 12%);
+    transform: translateY(-1px);
+}
+.team-card:focus-visible {
+    outline: 3px solid var(--app-focus);
+    outline-offset: 2px;
+}
+.team-card-mark {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    min-height: 38px;
+    padding: 2px;
+    border-radius: 50%;
+    color: var(--team-on-primary);
+    background: var(--team-primary);
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.1;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+.team-card-copy { display: grid; min-width: 0; gap: 2px; }
+.team-card-nickname,
+.team-card-name { overflow-wrap: anywhere; }
+.team-card-nickname { font-size: 15px; line-height: 1.35; }
+.team-card-name { color: var(--app-muted); font-size: 12px; line-height: 1.35; }
+.team-card-arrow { color: var(--team-primary); font-size: 25px; line-height: 1; }
+
+@container team-league (min-width: 640px) {
+    .team-divisions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container team-league (min-width: 1000px) {
+    .team-league-heading { padding-bottom: var(--app-space-sm); }
+    .team-divisions {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: var(--app-space-sm);
+        padding-top: var(--app-space-sm);
+    }
+    .team-card-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: var(--app-space-xs);
+    }
+}
+
+@media (max-width: 768px) {
+    .team-list-heading { align-items: flex-start; }
+    .team-list-season { padding: var(--app-space-xs) var(--app-space-sm); }
+    .team-list-season strong { font-size: 15px; }
+    .team-filter-form { align-items: stretch; }
+    .team-filter-field { flex: 1 1 140px; min-width: min(140px, 100%); }
+    .team-filter-form > .app-button { flex: 1 1 auto; }
+    .team-card { min-height: 64px; }
+}
+
+@media (max-width: 420px) {
+    .team-list-heading { flex-wrap: wrap; }
+    .team-list-season { grid-auto-flow: column; align-items: center; text-align: left; }
+    .team-filter-form > .app-button { flex-basis: calc(50% - var(--app-nav-space)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .team-card { transition: none; }
+    .team-card:hover { transform: none; }
+}

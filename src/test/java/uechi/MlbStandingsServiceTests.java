@@ -114,7 +114,8 @@ class MlbStandingsServiceTests {
         // 新Serviceだけで順位を取得し、既存Serviceを呼ばないことを確認します。
         var api = mock(MlbGameService.class);
         var standings = mock(MlbStandingsService.class);
-        var controller = new MlbController(api, standings, mock(MlbTeamService.class), mock(MlbPlayerService.class), mock(MlbPostseasonService.class));
+        var controller = new MlbController(api, standings, mock(MlbTeamService.class), mock(MlbPlayerService.class),
+                mock(MlbPostseasonService.class), mock(uechi.assets.MlbAssetModelAssembler.class));
         when(standings.getStandings(2025)).thenReturn(List.of());
         var model = new ExtendedModelMap();
         assertEquals("mlb-standings", controller.standings(null, model));

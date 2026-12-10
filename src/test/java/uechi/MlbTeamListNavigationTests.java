@@ -13,6 +13,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.util.List;
 import java.util.regex.Pattern;
 
+import uechi.assets.AssetReference;
+import uechi.assets.MlbAssetModelAssembler;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -52,9 +55,13 @@ class MlbTeamListNavigationTests {
     private MlbStandingsService standings;
     @MockitoBean
     private MlbPostseasonService postseason;
+    @MockitoBean
+    private MlbAssetModelAssembler assetAssembler;
 
     @BeforeEach
     void prepareTeamAndPlayer() {
+        // 画像未登録時の共通ヘッダー表示を既定状態として用意します。
+        when(assetAssembler.mlbLogo()).thenReturn(new AssetReference(null, "", false));
         // チームと選手の画面遷移に必要なプロフィールと1選手分のロスターを用意します。
         when(teams.getTeamProfile(119)).thenReturn(
                 new MlbTeamProfile(119, "Los Angeles Dodgers", "LAD", "NL", "West", "Dodger Stadium"));

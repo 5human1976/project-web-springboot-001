@@ -10,6 +10,7 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import uechi.assets.MlbAssetsProperties;
 
 /**
  * 【ソースファイル名】
@@ -20,7 +21,7 @@ import org.springframework.boot.test.context.SpringBootTest;
  * アプリケーションの設定や依存関係による初期化エラーの検出に使用します。
  *
  * 【作成日】2026-09-23
- * 【最終更新日】2026-11-29
+ * 【最終更新日】2026-12-09
  *
  * @author masa
  * @version 1.0
@@ -29,6 +30,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 class ProjectWebSpringboot001ApplicationTests {
     @Autowired
     private ApplicationContext context;
+
+    @Autowired
+    private MlbAssetsProperties mlbAssetsProperties;
 
     @Test
     void sharesSingleHttpClientWithTenSecondConnectTimeout() {
@@ -51,7 +55,11 @@ class ProjectWebSpringboot001ApplicationTests {
 	 */
 	@Test
 	void contextLoads() {
-		// テスト実行前にSpringがコンテキストを読み込むため、追加処理なしで正常に初期化できることを確認します。
+		// Springコンテキストの読み込みと、外部画像設定Beanの登録を確認します。
+		assertNotNull(mlbAssetsProperties);
+		assertEquals("", mlbAssetsProperties.getPath());
+		assertNull(mlbAssetsProperties.getRoot());
+		assertFalse(mlbAssetsProperties.isEnabled());
 	}
 
 }

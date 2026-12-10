@@ -9,6 +9,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import uechi.assets.AssetReference;
+import uechi.assets.MlbAssetModelAssembler;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,9 +51,13 @@ class MlbTeamsPageTests {
     private MlbStandingsService standings;
     @MockitoBean
     private MlbPostseasonService postseason;
+    @MockitoBean
+    private MlbAssetModelAssembler assetAssembler;
 
     @BeforeEach
     void prepareTeams() {
+        // 画像未登録時の共通ヘッダー表示を既定状態として用意します。
+        when(assetAssembler.mlbLogo()).thenReturn(new AssetReference(null, "", false));
         // 6地区に5球団ずつ分類できる2026年の30球団fixtureを用意します。
         List<MlbTeamSummary> summaries = new ArrayList<>();
         int[] leagueIds = {103, 103, 103, 104, 104, 104};

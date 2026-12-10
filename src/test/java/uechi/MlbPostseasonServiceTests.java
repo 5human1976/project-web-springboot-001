@@ -190,7 +190,8 @@ class MlbPostseasonServiceTests {
         // 固定年度で呼び出し、取得失敗時も年度を保持することを確認します。
         var postseason = mock(MlbPostseasonService.class);
         var controller = new MlbController(mock(MlbGameService.class), mock(MlbStandingsService.class),
-                mock(MlbTeamService.class), mock(MlbPlayerService.class), postseason);
+                mock(MlbTeamService.class), mock(MlbPlayerService.class), postseason,
+                mock(uechi.assets.MlbAssetModelAssembler.class));
         when(postseason.getPostseasonSeries(2025)).thenReturn(List.of());
         var model = new ExtendedModelMap();
         assertEquals("mlb-postseason", controller.postseason(null, model));

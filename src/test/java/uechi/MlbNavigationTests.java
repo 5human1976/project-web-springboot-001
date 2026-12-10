@@ -9,6 +9,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import uechi.assets.AssetReference;
+import uechi.assets.MlbAssetModelAssembler;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -48,9 +51,13 @@ class MlbNavigationTests {
     private MlbStandingsService standings;
     @MockitoBean
     private MlbPostseasonService postseason;
+    @MockitoBean
+    private MlbAssetModelAssembler assetAssembler;
 
     @BeforeEach
     void prepareGamesAndRoster() {
+        // 画像未登録時の共通ヘッダー表示を既定状態として用意します。
+        when(assetAssembler.mlbLogo()).thenReturn(new AssetReference(null, "", false));
         // 両チームの全選手区分にデータを用意し、すべての詳細リンクを描画します。
         var batter = new MlbBatter(10, 1, "Batter", false, 0, 4, 1, 0, 0, 0);
         var pitcher = new MlbPitcher(20, "Pitcher", "1.0", 0, 0, 0, 0, 1);
@@ -70,6 +77,35 @@ class MlbNavigationTests {
             when(postseason.getPostseasonSeries(year)).thenReturn(List.of(new MlbPostseasonSeries(
                     year, "series", "W", "WS", "World Series", 113L, "Away", 119L, "Home", List.of(game))));
         }
+    }
+
+    @Test
+    void sharedHeaderKeepsBrandAndOmitsUnavailableLogo() throws Exception {
+        // ロゴを利用できない状態でもブランド名を表示し、空の画像要素を出力しないことを確認します。
+        String rendered = html(page("/mlb/postseason"));
+        assertTrue(rendered.contains("MLB DATA HUB"));
+        assertFalse(rendered.contains("app-brand-logo"));
+    }
+
+    @Test
+    void sharedHeaderUsesContextAwareLogoUrlWhenAvailable() throws Exception {
+        // 利用可能なロゴを設定し、Thymeleafがコンテキストパス付きURLを生成することを確認します。
+        when(assetAssembler.mlbLogo()).thenReturn(new AssetReference("/assets/images/mlb/logos/primary/primary.png", "", true));
+        MvcResult result = mvc.perform(get("/portal/mlb/postseason").contextPath("/portal"))
+                .andExpect(status().isOk()).andReturn();
+        String rendered = html(result);
+        assertTrue(rendered.contains("src=\"/portal/assets/images/mlb/logos/primary/primary.png\""));
+        assertTrue(rendered.contains("alt=\"\""));
+        assertTrue(rendered.contains("MLB DATA HUB"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/mlb?targetDate=2025-10-01", "/mlb/game/813024", "/mlb/player/10?from=game&gamePk=813024",
+            "/mlb/teams", "/mlb/team/119", "/mlb/standings?season=2025", "/mlb/postseason"})
+    void commonLogoModelAttributeIsAvailableOnAllScreens(String url) throws Exception {
+        // 共通ヘッダーを使う7画面すべてにロゴModel属性を提供することを確認します。
+        MvcResult result = page(url);
+        assertNotNull(result.getModelAndView().getModel().get("mlbLogo"));
     }
 
     @Test

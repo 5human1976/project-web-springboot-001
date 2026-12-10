@@ -1,5 +1,8 @@
 package uechi;
 
+import uechi.assets.AssetReference;
+import uechi.assets.MlbAssetModelAssembler;
+
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -15,6 +18,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -33,7 +37,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * ポストシーズン画面では対応年度を検証してトーナメントの表示情報を渡し、詳細画面との往復で選択年度を保持します。
  *
  * 【作成日】2026-10-21
- * 【最終更新日】2026-12-07
+ * 【最終更新日】2026-12-10
  *
  * @author masa
  * @version 1.0
@@ -76,6 +80,9 @@ public class MlbController {
     // ポストシーズンの取得を担当するServiceを保持します。
     private final MlbPostseasonService mlbPostseasonService;
 
+    // 共通ヘッダーのMLBロゴ参照情報を組み立てるAssemblerを保持します。
+    private final MlbAssetModelAssembler mlbAssetModelAssembler;
+
     /**
      * 試合情報の取得に使用するServiceを受け取ります。
      *
@@ -84,16 +91,30 @@ public class MlbController {
      * @param mlbTeamService Springが注入するチーム情報のService
      * @param mlbPlayerService Springが注入する選手情報のService
      * @param mlbPostseasonService Springが注入するポストシーズンのService
+     * @param mlbAssetModelAssembler Springが注入する共通画像参照Assembler
      */
     public MlbController(MlbGameService mlbGameService, MlbStandingsService mlbStandingsService,
             MlbTeamService mlbTeamService, MlbPlayerService mlbPlayerService,
-            MlbPostseasonService mlbPostseasonService) {
+            MlbPostseasonService mlbPostseasonService, MlbAssetModelAssembler mlbAssetModelAssembler) {
         // Springから渡されたServiceをフィールドに設定します。
         this.mlbGameService = mlbGameService;
         this.mlbStandingsService = mlbStandingsService;
         this.mlbTeamService = mlbTeamService;
         this.mlbPlayerService = mlbPlayerService;
         this.mlbPostseasonService = mlbPostseasonService;
+        this.mlbAssetModelAssembler = mlbAssetModelAssembler;
+    }
+
+    /**
+     * 共通ヘッダーで使用するMLBロゴ参照情報を各画面のModelへ設定します。
+     * ロゴの選択やファイル検証は画像Assemblerへ委譲します。
+     *
+     * @return 共通ヘッダーに表示するMLBロゴ参照情報
+     */
+    @ModelAttribute("mlbLogo")
+    public AssetReference mlbLogo() {
+        // 全Controller画面から共通ヘッダー用ロゴ参照を取得できるようにします。
+        return mlbAssetModelAssembler.mlbLogo();
     }
 
     /**

@@ -3,7 +3,11 @@
 <body>
 <header class="app-header" th:fragment="header">
     <div class="app-brand">
-        <span class="app-brand-name">MLB DATA HUB</span>
+        <div class="app-brand-heading">
+            <img th:if="${mlbLogo != null and mlbLogo.available}"
+                 th:src="@{${mlbLogo.url}}" alt="" class="app-brand-logo">
+            <span class="app-brand-name">MLB DATA HUB</span>
+        </div>
         <span class="app-brand-subtitle">BASEBALL INFORMATION</span>
     </div>
     <button type="button" class="app-menu-toggle" aria-label="メニューを開く" aria-controls="app-sidebar"

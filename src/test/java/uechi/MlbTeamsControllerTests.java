@@ -152,7 +152,8 @@ class MlbTeamsControllerTests {
     private MlbController controller(MlbTeamService teams) {
         // チーム一覧処理に不要なServiceをモック化してControllerを作成します。
         return new MlbController(mock(MlbGameService.class), mock(MlbStandingsService.class), teams,
-                mock(MlbPlayerService.class), mock(MlbPostseasonService.class));
+                mock(MlbPlayerService.class), mock(MlbPostseasonService.class),
+                mock(uechi.assets.MlbAssetModelAssembler.class));
     }
 
     private MlbTeamSummary summary(long id, String name, int leagueId, int divisionId,

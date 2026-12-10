@@ -78,6 +78,8 @@
     background: var(--app-header-bg);
 }
 .app-brand { display: flex; flex-direction: column; justify-content: center; min-width: 0; height: var(--app-brand-height); line-height: 1.2; }
+.app-brand-heading { display: flex; align-items: center; gap: var(--app-space-sm); min-width: 0; }
+.app-brand-logo { width: 32px; height: 32px; flex: 0 0 32px; object-fit: contain; }
 /* 各ニュース行を独立させ、長い文字列は1行の省略表示にします。 */
 .app-header-news {
     display: flex;
@@ -238,6 +240,7 @@
         padding: 6px 12px;
     }
     .app-brand { height: auto; min-height: 44px; }
+    .app-brand-logo { width: 28px; height: 28px; flex-basis: 28px; }
     .app-brand-name { font-size: 20px; letter-spacing: 0.05em; }
     .app-brand-subtitle { font-size: 10px; letter-spacing: 0.12em; }
     .app-menu-toggle { grid-column: 2; grid-row: 1; }

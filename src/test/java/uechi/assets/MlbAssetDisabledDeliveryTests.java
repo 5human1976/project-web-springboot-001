@@ -20,7 +20,7 @@ import org.springframework.test.web.servlet.MockMvc;
  * 無効時の直接URLが404およびno-storeとなることを検証します。
  *
  * 【作成日】2026-12-10
- * 【最終更新日】2026-12-10
+ * 【最終更新日】2026-12-14
  *
  * @author masa
  * @version 1.0
@@ -35,10 +35,26 @@ class MlbAssetDisabledDeliveryTests {
     @Autowired
     private MlbAssetsProperties properties;
 
+    @Autowired
+    private MlbAssetModelAssembler assembler;
+
+    @Test
+    void showsImageCreditWhenAssetsAreDisabled() throws Exception {
+        // 画像管理が無効でも、日付未指定の試合一覧に固定の出典表記が表示されることを確認します。
+        assertFalse(properties.isEnabled());
+        String html = mockMvc.perform(get("/mlb")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(html.contains("Image courtesy of "));
+        assertTrue(html.contains(">SportsLogos.Net</a>"));
+    }
+
     @Test
     void keepsProductionImageDeliveryDisabledAndReturnsNoStoreNotFound() throws Exception {
         // 通常のアプリケーション設定では画像機能を無効に保ち、URLアクセスを拒否します。
         assertFalse(properties.isEnabled());
+        // 無効時は両リーグの見出しを文字だけで表示するための参照情報を返すことを確認します。
+        assertFalse(assembler.leagueLogo(103).available());
+        assertFalse(assembler.leagueLogo(104).available());
         mockMvc.perform(get("/assets/images/teams/119/logos/primary/primary.png"))
                 .andExpect(status().isNotFound())
                 .andExpect(result -> assertTrue(result.getResponse().getHeader("Cache-Control").contains("no-store")));

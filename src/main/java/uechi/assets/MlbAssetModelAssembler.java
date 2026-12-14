@@ -7,11 +7,11 @@ import org.springframework.stereotype.Component;
  * MlbAssetModelAssembler.java
  *
  * 【概要】
- * 共通ヘッダーに表示するMLBロゴの参照情報を組み立てます。
+ * 共通ヘッダーのMLBロゴとリーグ見出しのロゴ参照情報を組み立てます。
  * JSONやPNGの選択・検証は既存のMlbAssetResolverへ委譲します。
  *
  * 【作成日】2026-12-10
- * 【最終更新日】2026-12-10
+ * 【最終更新日】2026-12-14
  *
  * @author masa
  * @version 1.0
@@ -40,5 +40,16 @@ public class MlbAssetModelAssembler {
     public AssetReference mlbLogo() {
         // MLBエンティティのLOGO代表画像を既存Resolverで選択・検証します。
         return assetResolver.resolveRepresentative(AssetType.MLB, "mlb", "");
+    }
+
+    /**
+     * リーグ見出し用の代表ロゴを取得します。
+     *
+     * @param leagueId MLBのリーグID
+     * @return 利用可能なロゴの参照情報。利用できない場合はURLなしの参照情報
+     */
+    public AssetReference leagueLogo(int leagueId) {
+        // リーグごとの代表画像の選択と利用条件・PNGの検証をResolverに委譲します。
+        return assetResolver.resolveRepresentative(AssetType.LEAGUE, Integer.toString(leagueId), "");
     }
 }

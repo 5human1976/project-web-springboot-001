@@ -37,7 +37,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * ポストシーズン画面では対応年度を検証してトーナメントの表示情報を渡し、詳細画面との往復で選択年度を保持します。
  *
  * 【作成日】2026-10-21
- * 【最終更新日】2026-12-10
+ * 【最終更新日】2026-12-14
  *
  * @author masa
  * @version 1.0
@@ -80,7 +80,7 @@ public class MlbController {
     // ポストシーズンの取得を担当するServiceを保持します。
     private final MlbPostseasonService mlbPostseasonService;
 
-    // 共通ヘッダーのMLBロゴ参照情報を組み立てるAssemblerを保持します。
+    // MLBロゴとリーグロゴの参照情報を組み立てるAssemblerを保持します。
     private final MlbAssetModelAssembler mlbAssetModelAssembler;
 
     /**
@@ -117,6 +117,14 @@ public class MlbController {
         return mlbAssetModelAssembler.mlbLogo();
     }
 
+    private void addLeagueLogos(Model model) {
+        // ALとNLの代表ロゴをそれぞれ一度だけ取得し、見出しからリーグIDで参照できるようにします。
+        Map<Integer, AssetReference> logos = new LinkedHashMap<>();
+        logos.put(103, mlbAssetModelAssembler.leagueLogo(103));
+        logos.put(104, mlbAssetModelAssembler.leagueLogo(104));
+        model.addAttribute("leagueLogos", logos);
+    }
+
     /**
      * MLB球団をリーグ・地区別に分類し、チーム一覧画面の表示情報を渡します。
      * 検索条件は画面内で利用できるよう保持し、一覧データ自体は絞り込みで削除しません。
@@ -143,6 +151,11 @@ public class MlbController {
             model.addAttribute("teamGroups", buildTeamGroups(teams));
             model.addAttribute("teamCount", teams.size());
             model.addAttribute("season", consistentTeamSeason(teams));
+
+            // 球団がある場合だけリーグ見出しのロゴを設定します。
+            if (!teams.isEmpty()) {
+                addLeagueLogos(model);
+            }
         } catch (IllegalStateException e) {
             // API失敗時は条件を保持した空の表示構造と、明示的なエラーを返します。
             model.addAttribute("teamGroups", buildTeamGroups(List.of()));
@@ -476,6 +489,9 @@ public class MlbController {
             // 選択年度のAL・NLの地区別順位表を取得し、空結果も正常な結果として設定します。
             List<MlbStandingDivision> divisions = mlbStandingsService.getStandings(selectedSeason);
             model.addAttribute("divisions", divisions);
+
+            // 順位表のリーグ見出しにロゴを設定します。
+            addLeagueLogos(model);
         } catch (IllegalStateException e) {
             // 取得失敗時も戻るリンクを利用できるよう、同じ画面でエラーを表示します。
             model.addAttribute("errorMessage", "MLBレギュラーシーズン順位情報の取得に失敗しました。");
@@ -517,7 +533,13 @@ public class MlbController {
             // 取得済みシリーズ一覧と、集計結果に基づくトーナメントの配置を画面へ渡します。
             List<MlbPostseasonSeries> series = mlbPostseasonService.getPostseasonSeries(selectedSeason);
             model.addAttribute("series", series);
-            model.addAttribute("bracket", MlbPostseasonBracketBuilder.build(selectedSeason, series));
+            var bracket = MlbPostseasonBracketBuilder.build(selectedSeason, series);
+            model.addAttribute("bracket", bracket);
+
+            // トーナメント表にカードがある場合だけリーグ見出しのロゴを設定します。
+            if (!bracket.cards().isEmpty()) {
+                addLeagueLogos(model);
+            }
         } catch (IllegalStateException e) {
             // 取得失敗時も同じ画面にエラーメッセージと戻るリンクを表示します。
             model.addAttribute("errorMessage", "MLBポストシーズン情報の取得に失敗しました。");

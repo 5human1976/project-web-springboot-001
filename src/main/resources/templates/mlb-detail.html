@@ -481,6 +481,7 @@
         <a th:if="${postseasonReturn}" th:href="@{/mlb/postseason(season=${postseasonSeason})}" class="app-button app-button-secondary">← ポストシーズン一覧へ戻る</a>
         <a th:if="${!postseasonReturn and targetDate != null}" th:href="@{/mlb(targetDate=${targetDate})}" class="app-button app-button-secondary">← 試合一覧へ戻る</a>
         <a th:if="${!postseasonReturn and targetDate == null}" th:href="@{/mlb}" class="app-button app-button-secondary">← 試合一覧へ戻る</a>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
     </main>
 </body>
 

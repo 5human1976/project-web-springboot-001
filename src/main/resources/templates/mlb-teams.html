@@ -68,7 +68,8 @@
             <div class="team-league-heading">
                 <div>
                     <p class="team-list-eyebrow">AMERICAN LEAGUE</p>
-                    <h2 id="al-heading">アメリカンリーグ</h2>
+                    <h2 id="al-heading" th:with="logo=${leagueLogos[103]}"><img
+                        th:if="${logo != null and logo.available}" th:src="@{${logo.url}}" class="league-logo" alt="">アメリカンリーグ</h2>
                 </div>
                 <span class="team-league-code" aria-hidden="true">AL</span>
             </div>
@@ -100,7 +101,8 @@
             <div class="team-league-heading">
                 <div>
                     <p class="team-list-eyebrow">NATIONAL LEAGUE</p>
-                    <h2 id="nl-heading">ナショナルリーグ</h2>
+                    <h2 id="nl-heading" th:with="logo=${leagueLogos[104]}"><img
+                        th:if="${logo != null and logo.available}" th:src="@{${logo.url}}" class="league-logo" alt="">ナショナルリーグ</h2>
                 </div>
                 <span class="team-league-code" aria-hidden="true">NL</span>
             </div>
@@ -151,6 +153,7 @@
             </div>
         </section>
     </th:block>
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
 </main>
 </body>
 </html>

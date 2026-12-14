@@ -1,3 +1,12 @@
+/* リーグ見出しの文字サイズに合わせ、画像がある場合だけ名前との間隔を確保します。 */
+.league-logo {
+    width: var(--league-logo-size);
+    height: var(--league-logo-size);
+    margin-inline-end: var(--app-space-xs);
+    vertical-align: middle;
+    object-fit: contain;
+}
+
 /* 操作部品とメッセージで共有する寸法・配色を管理します。 */
 :root {
     --app-control-radius: 6px;

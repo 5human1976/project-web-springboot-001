@@ -30,8 +30,8 @@
     <th:block th:if="${divisions != null}">
         <p th:if="${#lists.isEmpty(divisions)}" class="app-empty">順位情報がありません。</p>
         <section class="app-card league" th:each="leagueId : ${ {103, 104} }">
-            <h2 class="standings-league-title" lang="en"
-                th:text="${leagueId == 103 ? 'AMERICAN LEAGUE' : 'NATIONAL LEAGUE'}"></h2>
+            <h2 class="standings-league-title" lang="en" th:with="logo=${leagueLogos.get(leagueId)}"><img
+                th:if="${logo != null and logo.available}" th:src="@{${logo.url}}" class="league-logo" alt="">[[${leagueId == 103 ? 'AMERICAN LEAGUE' : 'NATIONAL LEAGUE'}]]</h2>
             <p class="standings-league-subtitle"
                th:text="${leagueId == 103 ? 'アメリカンリーグ' : 'ナショナルリーグ'}"></p>
             <div class="standings-divisions" th:with="divisionNames=${({
@@ -81,6 +81,7 @@
         </p>
     </th:block>
     <a th:href="@{/mlb}" class="app-button app-button-secondary">← 試合一覧へ戻る</a>
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
 </main>
 </body>
 </html>

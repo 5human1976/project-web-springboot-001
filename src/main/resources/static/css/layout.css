@@ -39,6 +39,14 @@
     --app-radius: 10px;
     --app-nav-space: 12px;
 
+    /* 共通ヘッダー・リーグ見出し・球団の表示場所別ロゴサイズ */
+    --mlb-logo-size-pc: 40px;
+    --mlb-logo-size-mobile: 36px;
+    --league-logo-size: 2em;
+    --team-logo-size-list: 48px;
+    --team-logo-size-table: 36px;
+    --team-logo-size-detail: 96px;
+
     --app-brand-height: 48px;
     --app-news-row-height: 32px;
     --app-header-padding-block: var(--app-space-sm);
@@ -79,7 +87,15 @@
 }
 .app-brand { display: flex; flex-direction: column; justify-content: center; min-width: 0; height: var(--app-brand-height); line-height: 1.2; }
 .app-brand-heading { display: flex; align-items: center; gap: var(--app-space-sm); min-width: 0; }
-.app-brand-logo { width: 32px; height: 32px; flex: 0 0 32px; object-fit: contain; }
+/* ロゴ表示時はサブタイトルとニュース行が重ならない高さを確保します。 */
+:root:has(.app-brand-logo) { --app-brand-height: calc(var(--mlb-logo-size-pc) + 18px); }
+.app-brand-logo {
+    --logo-size: var(--mlb-logo-size-pc);
+    width: var(--logo-size);
+    height: var(--logo-size);
+    flex: 0 0 var(--logo-size);
+    object-fit: contain;
+}
 /* 各ニュース行を独立させ、長い文字列は1行の省略表示にします。 */
 .app-header-news {
     display: flex;
@@ -150,6 +166,18 @@
     scrollbar-gutter: stable;
     overflow-wrap: anywhere;
 }
+
+/* メイン領域の末尾で、利用区分と画像の出典を表示します。 */
+.app-footer {
+    margin-top: var(--app-card-gap);
+    padding: var(--app-space-md) 0;
+    border-top: 1px solid var(--app-border);
+    color: var(--app-header-bg);
+    font-size: var(--app-font-size-small);
+    text-align: center;
+    text-wrap: balance;
+}
+.app-footer a { color: var(--app-accent); }
 
 /* メイン領域の見出しと文章に共通の文字サイズ・間隔を適用します。 */
 .app-main :where(h1, h2, h3, h4, h5) {
@@ -240,7 +268,7 @@
         padding: 6px 12px;
     }
     .app-brand { height: auto; min-height: 44px; }
-    .app-brand-logo { width: 28px; height: 28px; flex-basis: 28px; }
+    .app-brand-logo { --logo-size: var(--mlb-logo-size-mobile); }
     .app-brand-name { font-size: 20px; letter-spacing: 0.05em; }
     .app-brand-subtitle { font-size: 10px; letter-spacing: 0.12em; }
     .app-menu-toggle { grid-column: 2; grid-row: 1; }

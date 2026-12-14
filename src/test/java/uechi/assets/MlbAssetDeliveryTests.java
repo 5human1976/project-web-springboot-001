@@ -48,7 +48,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 専用テスト構成だけで配信を有効にし、本番設定の安全性ゲートは変更しません。
  *
  * 【作成日】2026-12-10
- * 【最終更新日】2026-12-10
+ * 【最終更新日】2026-12-14
  *
  * @author masa
  * @version 1.0
@@ -299,6 +299,45 @@ class MlbAssetDeliveryTests {
         // 拒否対象URLがHTTP 404となり、応答が保存されないことを確認します。
         mockMvc.perform(get(uri)).andExpect(status().isNotFound())
                 .andExpect(result -> assertTrue(result.getResponse().getHeader("Cache-Control").contains("no-store")));
+    }
+
+    @Test
+    void resolvesRegisteredLeagueLogos() throws Exception {
+        // 未登録のリーグには画像URLがないことを確認します。
+        assertEquals(new AssetReference(null, "", false), assetModelAssembler.leagueLogo(999));
+
+        // primary以外の代表画像を両リーグに登録し、画面用URLと直接配信を確認します。
+        for (int id : new int[] {103, 104}) {
+            String url = "/assets/" + writeLeagueLogo(id, true);
+            assertEquals(url, assetModelAssembler.leagueLogo(id).url());
+            mockMvc.perform(get(url)).andExpect(status().isOk()).andExpect(content().contentType("image/png"));
+        }
+    }
+
+    @Test
+    void rejectsUnconfirmedLeagueLogoAndInvalidPng() throws Exception {
+        // ALの利用条件が未確認でも、確認済みのNLは利用できることを確認します。
+        String al = writeLeagueLogo(103, false);
+        String nl = writeLeagueLogo(104, true);
+        assertFalse(assetModelAssembler.leagueLogo(103).available());
+        assert404NoStore("/assets/" + al);
+        assertTrue(assetModelAssembler.leagueLogo(104).available());
+
+        // 確認済みでもPNGが破損していれば画面用URLと直接配信の両方を拒否します。
+        Files.writeString(assetsRoot.resolve(nl), "invalid");
+        assertFalse(assetModelAssembler.leagueLogo(104).available());
+        assert404NoStore("/assets/" + nl);
+    }
+
+    private String writeLeagueLogo(int id, boolean confirmed) throws Exception {
+        // テスト専用ルートに横長のPNGとリーグ別の管理JSONを作成します。
+        String path = "images/leagues/" + id + "/logos/alternate/primary.png";
+        writePng(path, 2, 1);
+        Files.createDirectories(assetsRoot.resolve("asset-information/leagues"));
+        Files.writeString(assetsRoot.resolve("asset-information/leagues/" + id + ".json"),
+                "{\"schemaVersion\":1,\"entityType\":\"LEAGUE\",\"entityId\":" + id + ",\"assets\":["
+                        + entry("alternate", true, confirmed) + "]}");
+        return path;
     }
 
     private void writeCatalog(String json) throws Exception {

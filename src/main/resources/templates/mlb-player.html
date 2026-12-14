@@ -74,6 +74,7 @@
         <a th:if="${teamId == null and gamePk != null}"
            th:href="@{/mlb/game/{gamePk}(gamePk=${gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}" class="app-button app-button-secondary">← 試合詳細へ戻る</a>
         <a th:if="${teamId == null and gamePk == null}" th:href="@{/mlb}" class="app-button app-button-secondary">← 試合一覧へ戻る</a>
+        <footer th:replace="~{fragments/footer :: footer}"></footer>
     </main>
 
     <th:block th:remove="all">

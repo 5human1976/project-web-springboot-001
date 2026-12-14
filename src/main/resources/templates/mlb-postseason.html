@@ -37,8 +37,10 @@
                     <div class="app-table-scroll postseason-bracket-scroll" tabindex="0" role="region"
                          aria-label="ポストシーズントーナメント表" aria-describedby="postseason-scroll-hint">
                         <div class="postseason-bracket-grid">
-                            <p class="postseason-league-label postseason-league-al" lang="en">AMERICAN LEAGUE</p>
-                            <p class="postseason-league-label postseason-league-nl" lang="en">NATIONAL LEAGUE</p>
+                            <p class="postseason-league-label postseason-league-al" lang="en" th:with="logo=${leagueLogos[103]}"><img
+                                th:if="${logo != null and logo.available}" th:src="@{${logo.url}}" class="league-logo" alt="">AMERICAN LEAGUE</p>
+                            <p class="postseason-league-label postseason-league-nl" lang="en" th:with="logo=${leagueLogos[104]}"><img
+                                th:if="${logo != null and logo.available}" th:src="@{${logo.url}}" class="league-logo" alt="">NATIONAL LEAGUE</p>
                             <p class="postseason-round-label"
                                th:each="round, position : ${ {'WC', 'DS', 'CS', 'WS', 'CS', 'DS', 'WC'} }"
                                th:style="|--bracket-column: ${2 * position.index + 1}|"
@@ -132,6 +134,7 @@
         </section>
     </th:block>
     <a th:href="@{/mlb}" class="app-button app-button-secondary">← 試合一覧へ戻る</a>
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
 </main>
 </body>
 </html>

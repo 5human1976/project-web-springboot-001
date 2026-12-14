@@ -32,7 +32,7 @@ import org.springframework.test.web.servlet.MvcResult;
  * ポストシーズン連携と既存の通常試合・順位表の画面遷移の回帰確認に使用します。
  *
  * 【作成日】2026-11-30
- * 【最終更新日】2026-12-05
+ * 【最終更新日】2026-12-14
  *
  * @author masa
  * @version 1.0
@@ -80,6 +80,31 @@ class MlbNavigationTests {
     }
 
     @Test
+    void leagueHeadingsUseOnlyAvailableLogos() throws Exception {
+        // チーム一覧の見出しを表示し、3画面共通で両方・片方・未登録の状態を検証します。
+        when(teams.getTeams()).thenReturn(List.of(new MlbTeamSummary(101L, "Club", "Club", "Club",
+                "ABC", 103, "American League", 200, "West", "Park", "City", 2025, true)));
+        String al = "/assets/images/leagues/103/logos/alternate/primary.png";
+        String nl = "/assets/images/leagues/104/logos/primary/primary.png";
+        for (int count = 0; count <= 2; count++) {
+            // リーグごとの利用可否を設定し、コンテキストパス付きで各画面を描画します。
+            when(assetAssembler.leagueLogo(103)).thenReturn(new AssetReference(al, "", count >= 1));
+            when(assetAssembler.leagueLogo(104)).thenReturn(new AssetReference(nl, "", count == 2));
+            for (String page : List.of("teams", "standings", "postseason")) {
+                String rendered = html(mvc.perform(get("/portal/mlb/" + page).contextPath("/portal"))
+                        .andExpect(status().isOk()).andReturn());
+
+                // リーグ名を維持し、利用可能な画像だけを各見出しに一度ずつ表示します。
+                assertTrue(rendered.contains("AMERICAN LEAGUE"), page);
+                assertTrue(rendered.contains("NATIONAL LEAGUE"), page);
+                assertEquals(count, Pattern.compile("class=\"league-logo\"").matcher(rendered).results().count(), page);
+                assertEquals(count >= 1, rendered.contains("src=\"/portal" + al + "\""), page);
+                assertEquals(count == 2, rendered.contains("src=\"/portal" + nl + "\""), page);
+            }
+        }
+    }
+
+    @Test
     void sharedHeaderKeepsBrandAndOmitsUnavailableLogo() throws Exception {
         // ロゴを利用できない状態でもブランド名を表示し、空の画像要素を出力しないことを確認します。
         String rendered = html(page("/mlb/postseason"));
@@ -102,10 +127,19 @@ class MlbNavigationTests {
     @ParameterizedTest
     @ValueSource(strings = {"/mlb?targetDate=2025-10-01", "/mlb/game/813024", "/mlb/player/10?from=game&gamePk=813024",
             "/mlb/teams", "/mlb/team/119", "/mlb/standings?season=2025", "/mlb/postseason"})
-    void commonLogoModelAttributeIsAvailableOnAllScreens(String url) throws Exception {
+    void commonLogoAndFooterAreAvailableOnAllScreens(String url) throws Exception {
         // 共通ヘッダーを使う7画面すべてにロゴModel属性を提供することを確認します。
         MvcResult result = page(url);
         assertNotNull(result.getModelAndView().getModel().get("mlbLogo"));
+
+        // 7画面の本文末尾に共通フッターが一度だけ表示され、利用区分と出典リンクが正しいことを確認します。
+        String rendered = html(result);
+        assertEquals(1, Pattern.compile("<footer\\b").matcher(rendered).results().count());
+        assertTrue(rendered.matches("(?s).*<main\\b.*<footer class=\"app-footer\">.*</footer>\\s*</main>.*"));
+        String footer = rendered.substring(rendered.indexOf("<footer"), rendered.indexOf("</footer>"));
+        assertTrue(footer.contains("MLB DATA HUB | 非公式・個人利用システム"));
+        assertTrue(footer.contains("Image courtesy of <a href=\"https://www.sportslogos.net/\" "
+                + "target=\"_blank\" rel=\"noopener noreferrer\">SportsLogos.Net</a>"));
     }
 
     @Test

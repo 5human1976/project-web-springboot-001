@@ -80,7 +80,7 @@ public class MlbController {
     // ポストシーズンの取得を担当するServiceを保持します。
     private final MlbPostseasonService mlbPostseasonService;
 
-    // MLBロゴとリーグロゴの参照情報を組み立てるAssemblerを保持します。
+    // MLB・リーグ・球団ロゴの参照情報を組み立てるAssemblerを保持します。
     private final MlbAssetModelAssembler mlbAssetModelAssembler;
 
     /**
@@ -155,6 +155,13 @@ public class MlbController {
             // 球団がある場合だけリーグ見出しのロゴを設定します。
             if (!teams.isEmpty()) {
                 addLeagueLogos(model);
+
+                // 一覧の球団IDごとに代表ロゴを一度だけ取得し、各カードから参照できるようにします。
+                Map<Long, AssetReference> teamLogos = new LinkedHashMap<>();
+                for (MlbTeamSummary team : teams) {
+                    teamLogos.computeIfAbsent(team.getTeamId(), mlbAssetModelAssembler::teamLogo);
+                }
+                model.addAttribute("teamLogos", teamLogos);
             }
         } catch (IllegalStateException e) {
             // API失敗時は条件を保持した空の表示構造と、明示的なエラーを返します。
@@ -438,7 +445,13 @@ public class MlbController {
 
         try {
             // ロスター取得とは独立してチーム基本情報を設定します。
-            model.addAttribute("teamProfile", mlbTeamService.getTeamProfile(teamId));
+            MlbTeamProfile profile = mlbTeamService.getTeamProfile(teamId);
+            model.addAttribute("teamProfile", profile);
+
+            // 基本情報に含まれる球団IDで、見出し用の代表ロゴだけを取得します。
+            if (profile != null) {
+                model.addAttribute("teamLogo", mlbAssetModelAssembler.teamLogo(profile.getTeamId()));
+            }
         } catch (IllegalStateException e) {
             // 基本情報だけの取得失敗を表示します。
             model.addAttribute("errorMessage", "チーム基本情報の取得に失敗しました。");
@@ -492,6 +505,15 @@ public class MlbController {
 
             // 順位表のリーグ見出しにロゴを設定します。
             addLeagueLogos(model);
+
+            // 地区をまたいで同じ球団IDが現れても代表ロゴの参照は一度にします。
+            Map<Long, AssetReference> teamLogos = new LinkedHashMap<>();
+            for (MlbStandingDivision division : divisions) {
+                for (MlbStandingTeam team : division.getTeams()) {
+                    teamLogos.computeIfAbsent(team.getTeamId(), mlbAssetModelAssembler::teamLogo);
+                }
+            }
+            model.addAttribute("teamLogos", teamLogos);
         } catch (IllegalStateException e) {
             // 取得失敗時も戻るリンクを利用できるよう、同じ画面でエラーを表示します。
             model.addAttribute("errorMessage", "MLBレギュラーシーズン順位情報の取得に失敗しました。");

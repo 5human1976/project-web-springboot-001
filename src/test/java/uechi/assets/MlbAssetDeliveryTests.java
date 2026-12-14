@@ -124,6 +124,30 @@ class MlbAssetDeliveryTests {
     }
 
     @Test
+    void resolvesDistinctTeamLogosUsingNumericEntityIds() throws Exception {
+        // entityIdは引用符なしの正の整数で登録し、別球団にはprimary以外の代表画像を指定します。
+        writePng("images/teams/120/logos/alternate/primary.png", 2, 1);
+        Files.writeString(assetsRoot.resolve("asset-information/teams/120.json"),
+                "{\"schemaVersion\":1,\"entityType\":\"TEAM\",\"entityId\":120,\"assets\":["
+                        + entry("alternate", true, true) + "]}");
+
+        // 球団IDと代表画像IDが一致するURLを確認し、未登録球団にはURLを返さないことを確認します。
+        assertEquals("/assets/images/teams/119/logos/primary/primary.png", assetModelAssembler.teamLogo(119).url());
+        String url = "/assets/images/teams/120/logos/alternate/primary.png";
+        assertEquals(url, assetModelAssembler.teamLogo(120).url());
+        mockMvc.perform(get(url)).andExpect(status().isOk()).andExpect(content().contentType("image/png"));
+        assertEquals(new AssetReference(null, "", false), assetModelAssembler.teamLogo(999));
+    }
+
+    @Test
+    void rejectsStringTeamEntityId() throws Exception {
+        // PNGが有効でもentityIdを文字列で登録した場合は、画面用URLと直接配信を拒否します。
+        writeCatalog(teamCatalog(true, true, "primary").replace(":119,", ":\"119\","));
+        assertEquals(new AssetReference(null, "", false), assetModelAssembler.teamLogo(119));
+        assert404NoStore("/assets/images/teams/119/logos/primary/primary.png");
+    }
+
+    @Test
     void assemblesNormalMlbLogoReferenceFromIsolatedAssetRoot() {
         // 隔離したテスト画像領域のMLBロゴPNGから利用可能な画面参照を組み立てます。
         AssetReference reference = assetModelAssembler.mlbLogo();

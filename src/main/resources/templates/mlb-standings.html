@@ -63,7 +63,9 @@
                                         class="app-table-center standings-rank"></td>
                                     <th scope="row" class="team-name app-sticky-column">
                                         <a th:href="@{/mlb/team/{teamId}(teamId=${team.teamId}, season=${season}, from=standings)}"
-                                           th:text="${team.teamName}" class="app-link"></a>
+                                           th:with="teamLogo=${teamLogos.get(team.teamId)}" class="app-link"><img
+                                               th:if="${teamLogo != null and teamLogo.available}" class="team-logo team-logo-table"
+                                               th:src="@{${teamLogo.url}}" alt="">[[${team.teamName}]]</a>
                                     </th>
                                     <td th:text="${team.wins != null ? team.wins : '-'}" class="app-table-number"></td>
                                     <td th:text="${team.losses != null ? team.losses : '-'}" class="app-table-number"></td>

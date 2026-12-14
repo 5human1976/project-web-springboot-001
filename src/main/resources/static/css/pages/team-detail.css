@@ -1,9 +1,23 @@
 /* 球団タイトルと基本情報をカード内幅に合わせて配置します。 */
 .app-main > .app-button-secondary { margin-top: var(--app-space); }
 .team-hero {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space);
     background: var(--team-primary);
     color: var(--team-on-primary);
     padding: var(--app-space);
+}
+.team-hero .team-logo-detail {
+    margin-bottom: 0;
+    border-radius: var(--app-space-sm);
+}
+.team-hero-info { min-width: 0; max-width: 100%; }
+@media (max-width: 768px) {
+    .team-hero {
+        flex-direction: column;
+        align-items: flex-start;
+    }
 }
 .team-hero h2 { margin: var(--app-space-sm) 0; font-size: 32px; overflow-wrap: anywhere; }
 .team-eyebrow, .team-summary, .team-venue { margin: 0; overflow-wrap: anywhere; }

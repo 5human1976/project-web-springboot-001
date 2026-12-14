@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.MvcResult;
  * 固定データを使用して画面テンプレートを実際にレンダリングします。
  *
  * 【作成日】2026-12-07
- * 【最終更新日】2026-12-07
+ * 【最終更新日】2026-12-14
  *
  * @author masa
  * @version 1.0
@@ -98,6 +98,35 @@ class MlbTeamsPageTests {
         assertTrue(html.contains("/js/team-list.js"));
         assertTrue(html.contains("aria-current=\"page\">チーム一覧</a>"));
         verify(teams, times(1)).getTeams();
+    }
+
+    @Test
+    void rendersThirtyLogosOncePerTeamAndKeepsMissingTeamMark() throws Exception {
+        // 30球団に異なるURLを設定し、フィルター対象外のカードも含めて各球団を一度だけ参照します。
+        when(assetAssembler.teamLogo(anyLong())).thenAnswer(call ->
+                new AssetReference("/assets/images/teams/" + call.getArgument(0) + "/logos/alt/primary.png", "", true));
+        String html = mvc.perform(get("/portal/mlb/teams").contextPath("/portal").param("league", "AL"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertEquals(30, Pattern.compile("class=\"team-logo team-logo-list\"").matcher(html).results().count());
+        assertFalse(html.contains("class=\"team-card-mark\""));
+        verify(assetAssembler, times(30)).teamLogo(anyLong());
+        for (int group = 0; group < 6; group++) {
+            for (int club = 1; club <= 5; club++) {
+                // カードごとの球団IDでコンテキストパス付きの画像URLを確認します。
+                long id = 100L + group * 10 + club;
+                verify(assetAssembler).teamLogo(id);
+                assertTrue(html.contains("src=\"/portal/assets/images/teams/" + id + "/logos/alt/primary.png\""));
+            }
+        }
+
+        // 1球団だけ未登録にし、球団名と略称の表示を維持します。
+        when(assetAssembler.teamLogo(101L)).thenReturn(new AssetReference(null, "", false));
+        String mixed = mvc.perform(get("/mlb/teams")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertEquals(29, Pattern.compile("class=\"team-logo team-logo-list\"").matcher(mixed).results().count());
+        assertTrue(mixed.contains(">T1</span>"));
+        assertTrue(mixed.contains(">Club 0 1</span>"));
+        assertFalse(mixed.contains("/assets/images/teams/101/"));
     }
 
     @Test

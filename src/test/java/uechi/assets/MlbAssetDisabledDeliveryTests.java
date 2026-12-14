@@ -55,6 +55,7 @@ class MlbAssetDisabledDeliveryTests {
         // 無効時は両リーグの見出しを文字だけで表示するための参照情報を返すことを確認します。
         assertFalse(assembler.leagueLogo(103).available());
         assertFalse(assembler.leagueLogo(104).available());
+        assertFalse(assembler.teamLogo(119).available());
         mockMvc.perform(get("/assets/images/teams/119/logos/primary/primary.png"))
                 .andExpect(status().isNotFound())
                 .andExpect(result -> assertTrue(result.getResponse().getHeader("Cache-Control").contains("no-store")));

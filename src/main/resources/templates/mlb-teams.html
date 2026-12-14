@@ -81,9 +81,12 @@
                     <div class="team-card-grid">
                         <a class="team-card team-theme" th:each="team : ${group.teams}"
                            th:classappend="${'team-id-' + team.teamId}"
+                           th:with="teamLogo=${teamLogos.get(team.teamId)}"
                            data-team-card="true" th:attr="data-team-id=${team.teamId}"
                            th:href="@{/mlb/team/{teamId}(teamId=${team.teamId},from='teams',league=${selectedLeague},division=${selectedDivision})}">
-                            <span class="team-card-mark" aria-hidden="true"
+                            <img class="team-logo team-logo-list" alt="" th:if="${teamLogo != null and teamLogo.available}"
+                                 th:src="@{${teamLogo.url}}">
+                            <span class="team-card-mark" aria-hidden="true" th:unless="${teamLogo != null and teamLogo.available}"
                                   th:text="${team.abbreviation != null and team.abbreviation != '-' ? team.abbreviation : (team.shortName != null and team.shortName != '-' ? team.shortName : team.name)}">TEAM</span>
                             <span class="team-card-copy">
                                 <strong class="team-card-nickname"
@@ -114,9 +117,12 @@
                     <div class="team-card-grid">
                         <a class="team-card team-theme" th:each="team : ${group.teams}"
                            th:classappend="${'team-id-' + team.teamId}"
+                           th:with="teamLogo=${teamLogos.get(team.teamId)}"
                            data-team-card="true" th:attr="data-team-id=${team.teamId}"
                            th:href="@{/mlb/team/{teamId}(teamId=${team.teamId},from='teams',league=${selectedLeague},division=${selectedDivision})}">
-                            <span class="team-card-mark" aria-hidden="true"
+                            <img class="team-logo team-logo-list" alt="" th:if="${teamLogo != null and teamLogo.available}"
+                                 th:src="@{${teamLogo.url}}">
+                            <span class="team-card-mark" aria-hidden="true" th:unless="${teamLogo != null and teamLogo.available}"
                                   th:text="${team.abbreviation != null and team.abbreviation != '-' ? team.abbreviation : (team.shortName != null and team.shortName != '-' ? team.shortName : team.name)}">TEAM</span>
                             <span class="team-card-copy">
                                 <strong class="team-card-nickname"
@@ -139,9 +145,12 @@
             <div class="team-card-grid team-card-grid-wide">
                 <a class="team-card team-theme" th:each="team : ${teamGroups.?[leagueKey == 'unknown'].get(0).teams}"
                    th:classappend="${'team-id-' + team.teamId}"
+                   th:with="teamLogo=${teamLogos.get(team.teamId)}"
                    data-team-card="true" th:attr="data-team-id=${team.teamId},data-league='unknown',data-division='unknown'"
                    th:href="@{/mlb/team/{teamId}(teamId=${team.teamId},from='teams',league=${selectedLeague},division=${selectedDivision})}">
-                    <span class="team-card-mark" aria-hidden="true"
+                    <img class="team-logo team-logo-list" alt="" th:if="${teamLogo != null and teamLogo.available}"
+                         th:src="@{${teamLogo.url}}">
+                    <span class="team-card-mark" aria-hidden="true" th:unless="${teamLogo != null and teamLogo.available}"
                           th:text="${team.abbreviation != null and team.abbreviation != '-' ? team.abbreviation : (team.shortName != null and team.shortName != '-' ? team.shortName : team.name)}">TEAM</span>
                     <span class="team-card-copy">
                         <strong class="team-card-nickname"

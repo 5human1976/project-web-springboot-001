@@ -7,6 +7,26 @@
     object-fit: contain;
 }
 
+/* 球団ロゴは表示場所ごとの正方形に縦横比を保って収めます。 */
+.team-logo {
+    width: var(--team-logo-size);
+    height: var(--team-logo-size);
+    object-fit: contain;
+    flex-shrink: 0;
+}
+.team-logo-list { --team-logo-size: var(--team-logo-size-list); }
+.team-logo-table {
+    --team-logo-size: var(--team-logo-size-table);
+    margin-inline-end: var(--app-space-xs);
+    vertical-align: middle;
+}
+.team-logo-detail {
+    --team-logo-size: var(--team-logo-size-detail);
+    display: block;
+    margin-bottom: var(--app-space-sm);
+    background: var(--app-card-bg);
+}
+
 /* 操作部品とメッセージで共有する寸法・配色を管理します。 */
 :root {
     --app-control-radius: 6px;

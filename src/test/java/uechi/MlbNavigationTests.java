@@ -105,6 +105,50 @@ class MlbNavigationTests {
     }
 
     @Test
+    void standingsReusesTeamLogoAcrossDuplicateIds() throws Exception {
+        // 同じ球団IDが複数地区に現れる場合と未登録球団の混在を再現します。
+        var team = new MlbStandingTeam(119, "Dodgers", 1, 90, 72, ".556", "-");
+        var other = new MlbStandingTeam(120, "Other Club", 2, 80, 82, ".494", "10");
+        when(standings.getStandings(2025)).thenReturn(List.of(
+                new MlbStandingDivision(103, 200, "West", List.of(team, other)),
+                new MlbStandingDivision(104, 203, "West", List.of(team))));
+        String url = "/assets/images/teams/119/logos/alt/primary.png";
+        when(assetAssembler.teamLogo(119)).thenReturn(new AssetReference(url, "", true));
+        when(assetAssembler.teamLogo(120)).thenReturn(new AssetReference(null, "", false));
+
+        // 画像を2か所に描画しても参照は各球団1回で、両球団の年度付きリンクが残ることを確認します。
+        String rendered = html(mvc.perform(get("/portal/mlb/standings").contextPath("/portal"))
+                .andExpect(status().isOk()).andReturn());
+        verify(assetAssembler).teamLogo(119);
+        verify(assetAssembler).teamLogo(120);
+        assertEquals(2, Pattern.compile(Pattern.quote("src=\"/portal" + url + "\"")).matcher(rendered).results().count());
+        assertTrue(rendered.contains(">Dodgers</a>"));
+        assertTrue(rendered.contains(">Other Club</a>"));
+        assertTrue(rendered.contains("/portal/mlb/team/119?season=2025&amp;from=standings"));
+        assertTrue(rendered.contains("/portal/mlb/team/120?season=2025&amp;from=standings"));
+    }
+
+    @Test
+    void detailsResolveOnlyTheDisplayedTeamLogo() throws Exception {
+        // 詳細画面は対象球団だけを参照し、ロゴと名称を表示します。
+        String url = "/assets/images/teams/119/logos/alt/primary.png";
+        when(assetAssembler.teamLogo(119)).thenReturn(new AssetReference(url, "", true));
+        String rendered = html(mvc.perform(get("/portal/mlb/team/119").contextPath("/portal"))
+                .andExpect(status().isOk()).andReturn());
+        assertTrue(rendered.contains("class=\"team-logo team-logo-detail\""));
+        assertTrue(rendered.contains("src=\"/portal" + url + "\" alt=\"\""));
+        assertTrue(rendered.contains("<h2>Dodgers</h2>"));
+        verify(assetAssembler).teamLogo(119);
+
+        // 基本情報が取得できない場合は画像を参照せず、既存のエラーを表示します。
+        when(teams.getTeamProfile(119)).thenThrow(new IllegalStateException());
+        String error = html(page("/mlb/team/119"));
+        assertTrue(error.contains("チーム基本情報の取得に失敗しました。"));
+        assertFalse(error.contains("team-logo-detail"));
+        verify(assetAssembler, times(1)).teamLogo(anyLong());
+    }
+
+    @Test
     void sharedHeaderKeepsBrandAndOmitsUnavailableLogo() throws Exception {
         // ロゴを利用できない状態でもブランド名を表示し、空の画像要素を出力しないことを確認します。
         String rendered = html(page("/mlb/postseason"));

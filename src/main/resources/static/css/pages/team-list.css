@@ -88,7 +88,7 @@
 .team-card {
     display: grid;
     box-sizing: border-box;
-    grid-template-columns: 40px minmax(0, 1fr) auto;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
     gap: var(--app-space-sm);
     min-width: 0;

@@ -19,14 +19,18 @@
     <p th:if="${errorMessage != null}" th:text="${errorMessage}" class="app-alert app-alert-error" role="alert"></p>
     <section class="app-card team-theme team-hero" aria-label="チームタイトル" th:if="${teamProfile != null}"
              th:classappend="${'team-id-' + teamProfile.teamId}">
-        <p class="team-eyebrow">MLB TEAM PROFILE</p>
-        <h2 th:text="${teamProfile.name}"></h2>
-        <p class="team-summary">
-            <span th:text="${teamProfile.abbreviation}"></span>
-            <span aria-hidden="true"> | </span>
-            <span th:text="${teamProfile.division}"></span>
-        </p>
-        <p class="team-venue" th:text="${teamProfile.venue}"></p>
+        <img th:if="${teamLogo != null and teamLogo.available}" class="team-logo team-logo-detail"
+             th:src="@{${teamLogo.url}}" alt="">
+        <div class="team-hero-info">
+            <p class="team-eyebrow">MLB TEAM PROFILE</p>
+            <h2 th:text="${teamProfile.name}"></h2>
+            <p class="team-summary">
+                <span th:text="${teamProfile.abbreviation}"></span>
+                <span aria-hidden="true"> | </span>
+                <span th:text="${teamProfile.division}"></span>
+            </p>
+            <p class="team-venue" th:text="${teamProfile.venue}"></p>
+        </div>
     </section>
     <section class="app-card team-profile" aria-labelledby="team-profile-heading" th:if="${teamProfile != null}">
         <h2 id="team-profile-heading">チーム基本情報</h2>

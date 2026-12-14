@@ -11,12 +11,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.nio.ByteBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.zip.CRC32;
 
 import javax.imageio.ImageIO;
 
@@ -48,7 +51,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 専用テスト構成だけで配信を有効にし、本番設定の安全性ゲートは変更しません。
  *
  * 【作成日】2026-12-10
- * 【最終更新日】2026-12-14
+ * 【最終更新日】2026-12-15
  *
  * @author masa
  * @version 1.0
@@ -162,6 +165,7 @@ class MlbAssetDeliveryTests {
         // ファイル不存在、極小値、PNG署名不一致、拡張子偽装、破損PNGを拒否します。
         Path image = assetsRoot.resolve("images/teams/119/logos/primary/primary.png");
         Files.delete(image);
+        assertUnavailable(assetResolver.resolveRepresentative(AssetType.TEAM, "119", "fallback"));
         assertFalse(pathPolicy.resolve(AssetType.TEAM, "119", "primary").isPresent());
         assert404NoStore("/assets/images/teams/119/logos/primary/primary.png");
         writeBytes("images/teams/119/logos/primary/primary.png", new byte[0]);
@@ -174,11 +178,33 @@ class MlbAssetDeliveryTests {
     }
 
     @Test
+    void acceptsOnlyPngSizesUpToFiveMiB() throws Exception {
+        // どちらもデコードできるPNGを使い、容量だけで判定が変わることを確認します。
+        for (int size : new int[] {5_242_880, 5_242_881}) {
+            byte[] png = sizedPng(size);
+            assertEquals(size, png.length);
+            assertNotNull(ImageIO.read(new ByteArrayInputStream(png)));
+            writeBytes("images/teams/119/logos/primary/primary.png", png);
+            assertEquals(size == 5_242_880, pathPolicy.resolve(AssetType.TEAM, "119", "primary").isPresent());
+        }
+    }
+
+    @Test
+    void acceptsDimensionAndPixelLimits() throws Exception {
+        // 幅・高さ・総画素数の各上限に一致するPNGを順番に検証します。
+        String path = "images/teams/119/logos/primary/primary.png";
+        writePng(path, 2048, 1);
+        assertTrue(pathPolicy.resolve(AssetType.TEAM, "119", "primary").isPresent());
+        writePng(path, 1, 2048);
+        assertTrue(pathPolicy.resolve(AssetType.TEAM, "119", "primary").isPresent());
+        writePng(path, 2000, 2000);
+        assertTrue(pathPolicy.resolve(AssetType.TEAM, "119", "primary").isPresent());
+    }
+
+    @Test
     void rejectsOversizedImagesAndDimensionsBeforeDecode() throws Exception {
-        // 5MiB超過、幅上限超過、総画素数上限超過の画像をデコード前に拒否します。
-        byte[] png = pngBytes(1, 1);
-        byte[] oversized = java.util.Arrays.copyOf(png, 5_242_881);
-        writeBytes("images/teams/119/logos/primary/primary.png", oversized);
+        // 幅・高さ・総画素数を個別に超過する画像の拒否を確認します。
+        writePng("images/teams/119/logos/primary/primary.png", 1, 2049);
         assertFalse(pathPolicy.resolve(AssetType.TEAM, "119", "primary").isPresent());
         writePng("images/teams/119/logos/primary/primary.png", 2049, 1);
         assertFalse(pathPolicy.resolve(AssetType.TEAM, "119", "primary").isPresent());
@@ -187,15 +213,31 @@ class MlbAssetDeliveryTests {
     }
 
     @Test
-    void representativeMustBeUniqueConfirmedAndImageBacked() throws Exception {
-        // 代表なし・複数代表・未確認ではURLを返さず、別画像への自動切替をしません。
+    void rejectsCatalogWithoutRepresentative() throws Exception {
+        // 確認済みでも代表指定のない画像を自動選択しないことを確認します。
         writeCatalog(teamCatalog(true, false, "primary"));
         assertUnavailable(assetResolver.resolveRepresentative(AssetType.TEAM, "119", "fallback"));
+    }
+
+    @Test
+    void rejectsMultipleRepresentatives() throws Exception {
+        // 両方のPNGを用意し、代表指定の重複だけで選択を拒否することを確認します。
+        writePng("images/teams/119/logos/secondary/primary.png", 1, 1);
         writeCatalog("{\"schemaVersion\":1,\"entityType\":\"TEAM\",\"entityId\":119,\"assets\":["
                 + entry("primary", true, true) + "," + entry("secondary", true, true) + "]}");
         assertUnavailable(assetResolver.resolveRepresentative(AssetType.TEAM, "119", "fallback"));
+    }
+
+    @Test
+    void rejectsUnconfirmedRepresentative() throws Exception {
+        // 代表指定があっても利用条件の未確認時は画像なしになることを確認します。
         writeCatalog(teamCatalog(false, true, "primary"));
         assertUnavailable(assetResolver.resolveRepresentative(AssetType.TEAM, "119", "fallback"));
+    }
+
+    @Test
+    void rejectsMalformedRepresentativeCatalog() throws Exception {
+        // 解析できないJSONでは代表画像のURLを返さないことを確認します。
         writeCatalog("{broken");
         assertUnavailable(assetResolver.resolveRepresentative(AssetType.TEAM, "119", "fallback"));
     }
@@ -398,6 +440,25 @@ class MlbAssetDeliveryTests {
         Path file = assetsRoot.resolve(relative);
         Files.createDirectories(file.getParent());
         Files.write(file, pngBytes(width, height));
+    }
+
+    private byte[] sizedPng(int size) throws Exception {
+        // 終端チャンクIENDの直前に私用の補助チャンクを挿入し、画素を増やさず容量を調整します。
+        byte[] png = pngBytes(1, 1);
+        int end = png.length - 12;
+        int dataLength = size - png.length - 12;
+        ByteBuffer result = ByteBuffer.allocate(size);
+        result.put(png, 0, end).putInt(dataLength);
+        int typeOffset = result.position();
+        // PNGの私用補助チャンク名「raNd」を4バイトで記録します。
+        result.put(new byte[] {'r', 'a', 'N', 'd'});
+        result.position(result.position() + dataLength);
+
+        // チャンク種別とゼロ埋めデータからCRCを計算し、元のIENDを復元します。
+        CRC32 crc = new CRC32();
+        crc.update(result.array(), typeOffset, 4 + dataLength);
+        result.putInt((int) crc.getValue()).put(png, end, 12);
+        return result.array();
     }
 
     private byte[] pngBytes(int width, int height) throws Exception {

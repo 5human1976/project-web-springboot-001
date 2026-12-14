@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -27,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 実ユーザーデータを使わず、一時ディレクトリに作成したJSONだけを検証します。
  *
  * 【作成日】2026-12-10
- * 【最終更新日】2026-12-10
+ * 【最終更新日】2026-12-15
  *
  * @author masa
  * @version 1.0
@@ -74,7 +75,7 @@ class MlbAssetCatalogServiceTests {
     }
 
     @Test
-    void ignoresUnknownFieldsAndRejectsMalformedOrOversizedDocuments() throws Exception {
+    void ignoresUnknownFieldsAndRejectsMalformedDocuments() throws Exception {
         // 未知項目は無視し、構文不正とサイズ超過は安全に拒否します。
         write("teams/119.json", json("TEAM", "119", "UNCONFIRMED", false).replace("\"schemaVersion\"", "\"futureField\": 1, \"schemaVersion\""));
         assertTrue(service.readCatalog(AssetType.TEAM, "119").isSuccess());
@@ -82,7 +83,18 @@ class MlbAssetCatalogServiceTests {
         assertFalse(service.readCatalog(AssetType.TEAM, "119").isSuccess());
         write("teams/119.json", json("TEAM", "119", "UNCONFIRMED", false) + " {} ");
         assertFalse(service.readCatalog(AssetType.TEAM, "119").isSuccess());
-        write("teams/119.json", " ".repeat(262_145));
+    }
+
+    @Test
+    void limitsUtf8CatalogByByteCount() throws Exception {
+        // マルチバイト文字を含む正常なJSONを空白で256KiBちょうどに調整します。
+        String json = json("TEAM", "119", "CONFIRMED", true).replace("Sample", "球団ロゴ");
+        String limit = json + " ".repeat(262_144 - json.getBytes(StandardCharsets.UTF_8).length);
+        write("teams/119.json", limit);
+        assertEquals("球団ロゴ", service.readCatalog(AssetType.TEAM, "119").catalog().assets().get(0).displayName());
+
+        // 同じJSONに空白を1バイト追加して容量超過を確認します。
+        write("teams/119.json", limit + " ");
         assertEquals("SIZE_LIMIT", service.readCatalog(AssetType.TEAM, "119").failureCode());
     }
 
@@ -128,9 +140,19 @@ class MlbAssetCatalogServiceTests {
 
     @Test
     void confirmedUsageRequiresConfirmationDatesAndMissingFilesAreSafe() throws Exception {
-        // 利用確認済みには取得日と確認日を要求し、不存在JSONをエラー終了させません。
-        write("teams/119.json", json("TEAM", "119", "CONFIRMED", true).replace("\"acquiredOn\":\"2025-01-01\"", "\"acquiredOn\":null"));
-        assertFalse(service.readCatalog(AssetType.TEAM, "119").isSuccess());
+        // 利用確認済みの出典名と利用条件がnullの場合は登録を拒否することを確認します。
+        String valid = json("TEAM", "119", "CONFIRMED", true);
+        assertInvalid(valid.replace("\"Test source\"", "null"));
+        assertInvalid(valid.replace("\"Personal use\"", "null"));
+
+        // 取得日と確認日を一方ずつ欠損またはnullにして拒否を確認します。
+        for (String field : new String[] {"acquiredOn", "checkedOn"}) {
+            String date = "\"" + field + "\":\"2025-01-01\"";
+            assertInvalid(valid.replace(date + ",", ""));
+            assertInvalid(valid.replace(date, "\"" + field + "\":null"));
+        }
+
+        // 管理JSONが存在しない球団では未登録を示す結果を確認します。
         assertEquals("NOT_FOUND", service.readCatalog(AssetType.TEAM, "1").failureCode());
     }
 

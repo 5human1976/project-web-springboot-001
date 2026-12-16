@@ -6,16 +6,12 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
-import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.LocalDate;
-import java.time.Period;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Service;
 
@@ -32,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
  * 年齢や身長・体重を表示用に変換し、成績を年度順で返します。
  *
  * 【作成日】2026-11-28
- * 【最終更新日】2026-12-05
+ * 【最終更新日】2026-12-15
  *
  * @author masa
  * @version 1.0
@@ -339,19 +335,8 @@ public class MlbPlayerService {
      * 日本時間の当日を基準に満年齢を計算し、未設定・不正形式・未来日はnullを返します。
      */
     private Integer calculateAge(String birthDate) {
-        // yyyy-MM-dd形式でない値は、日付解析を行わず未設定として扱います。
-        if (birthDate == null || !birthDate.matches("[0-9]{4}-[0-9]{2}-[0-9]{2}")) {
-            return null;
-        }
-        try {
-            // 実在する生年月日を読み取り、日本時間の当日までの満年齢を計算します。
-            LocalDate birthday = LocalDate.parse(birthDate);
-            LocalDate today = LocalDate.now(JST);
-            return birthday.isAfter(today) ? null : Period.between(birthday, today).getYears();
-        } catch (DateTimeException e) {
-            // 存在しない日付の場合は、プロフィール全体をエラーにせずnullを返します。
-            return null;
-        }
+        // 詳細画面では日本時間の当日を基準に年齢を計算します。
+        return MlbJsonUtils.calculateAge(birthDate, LocalDate.now(JST));
     }
 
     /**
@@ -359,30 +344,8 @@ public class MlbPlayerService {
      * 未設定や不正形式、整数の範囲を超える場合はnullを返します。
      */
     private Integer convertHeightToCm(String height) {
-        // 未設定の値を除外し、フィートとインチを表す整数を取り出します。
-        if (height == null) {
-            return null;
-        }
-        Matcher matcher = Pattern.compile("^\\s*(\\d+)'\\s*(\\d+)\"\\s*$").matcher(height);
-        if (!matcher.matches()) {
-            return null;
-        }
-
-        try {
-            // インチが0〜11であることと、身長が正の値であることを確認します。
-            int feet = Integer.parseInt(matcher.group(1));
-            int inches = Integer.parseInt(matcher.group(2));
-            if (inches > 11 || (feet == 0 && inches == 0)) {
-                return null;
-            }
-
-            // 総インチをcmへ変換して四捨五入し、Integerに収まる場合だけ返します。
-            long heightCm = Math.round((feet * 12.0 + inches) * 2.54);
-            return heightCm <= Integer.MAX_VALUE ? (int) heightCm : null;
-        } catch (NumberFormatException e) {
-            // 数字が大きすぎて読み取れない場合は、変換不可としてnullを返します。
-            return null;
-        }
+        // 一覧と同じ換算式を適用します。
+        return MlbJsonUtils.convertHeightToCm(height);
     }
 
     /**
@@ -390,7 +353,7 @@ public class MlbPlayerService {
      * 未設定の場合はnullを返します。
      */
     private Integer convertWeightToKg(Integer weightLb) {
-        // 未設定の値は保持し、設定された体重をkgに変換して四捨五入します。
-        return weightLb == null ? null : (int) Math.round(weightLb * 0.45359237);
+        // 一覧と同じ換算式を適用します。
+        return MlbJsonUtils.convertWeightToKg(weightLb);
     }
 }

@@ -17,6 +17,9 @@
             <li><a class="app-nav-link" th:href="@{/mlb/teams}"
                    th:classappend="${activeMenu == 'teams' ? 'is-active' : ''}"
                    th:attr="aria-current=${activeMenu == 'teams' ? 'page' : null}">チーム一覧</a></li>
+            <li><a class="app-nav-link" th:href="@{/mlb/players}"
+                   th:classappend="${activeMenu == 'players' ? 'is-active' : ''}"
+                   th:attr="aria-current=${activeMenu == 'players' ? 'page' : null}">選手一覧</a></li>
         </ul>
     </nav>
 </aside>

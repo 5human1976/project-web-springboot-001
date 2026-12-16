@@ -1,0 +1,142 @@
+/* 年度選択と表示中の年度の更新を独立したフォームとして配置します。 */
+.player-list .players-toolbar,
+.player-list .players-toolbar form,
+.player-list .players-meta,
+.player-list .players-summary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--app-space-sm);
+}
+.player-list .players-meta {
+    margin-inline-start: auto;
+    font-size: var(--app-font-size-small);
+    color: var(--app-neutral-text);
+}
+.player-list .players-meta strong { display: inline-block; font-variant-numeric: tabular-nums; }
+.player-list .players-busy { color: var(--app-accent); }
+.player-list .players-warning { background: #fff1d4; color: #755015; }
+.player-list .players-summary {
+    justify-content: space-between;
+    padding: var(--app-card-padding);
+    color: var(--app-neutral-text);
+    font-size: var(--app-font-size-small);
+}
+.player-list .players-summary h2 { margin: 0; color: var(--app-text); }
+.player-list .players-summary strong { color: var(--app-accent); margin-left: var(--app-space-sm); }
+.player-list .players-results { padding: 0; overflow: hidden; }
+.player-list .app-table { width: 100%; }
+.player-list .app-table :is(th, td) { padding-inline: var(--app-space-sm); }
+.player-list .app-table-scroll:focus-visible { outline-offset: -3px; }
+.player-list .app-table .app-sticky-column {
+    box-sizing: border-box;
+    min-width: 168px;
+    max-width: 235px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.player-list .players-name { display: block; }
+.player-list .players-team { display: flex; align-items: center; }
+.player-list .players-team > span { min-width: 0; }
+.player-list .players-ja {
+    display: block;
+    color: var(--app-neutral-text);
+    font-size: var(--app-font-size-small);
+    font-weight: 400;
+}
+
+/* 球団名が折り返されても同じ球団の番号と位置を同じ段に保ちます。 */
+.player-list .players-club {
+    display: grid;
+    grid-template-columns: minmax(172px, 2fr) minmax(86px, 1fr) minmax(96px, 1fr);
+    gap: var(--app-space-sm);
+    align-items: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}
+.player-list .players-club + .players-club {
+    margin-top: var(--app-space-sm);
+    padding-top: var(--app-space-sm);
+    border-top: 1px solid var(--app-border);
+}
+.player-list .players-club strong { color: var(--app-accent); }
+.player-list .players-club small { color: var(--app-neutral-text); }
+.player-list .players-notes { font-size: var(--app-font-size-small); }
+.player-list .players-notes h2 { font-size: var(--app-font-size-base); }
+.player-list .players-notes ul { padding-left: 1.4em; margin: var(--app-space-sm) 0 0; }
+
+/* 条件入力はカードの有効幅に合わせて列数を切り替えます。 */
+.player-list .players-search summary {
+    cursor: pointer;
+    font-weight: 700;
+    color: var(--app-accent);
+}
+.player-list .players-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(218px, 100%), 1fr));
+    gap: var(--app-space);
+    margin-block: var(--app-space);
+}
+.player-list .players-search :is(label, fieldset) {
+    display: grid;
+    gap: 4px;
+    min-width: 0;
+    margin: 0;
+    border: 0;
+    padding: 0;
+}
+.player-list .players-search :is(input, select) {
+    min-width: 0;
+    width: 100%;
+    box-sizing: border-box;
+}
+.player-list .players-range,
+.player-list .players-actions,
+.player-list .players-pages {
+    display: flex;
+    align-items: center;
+    gap: var(--app-space-sm);
+}
+.player-list .players-actions {
+    flex-wrap: wrap;
+    align-items: end;
+    padding-top: var(--app-space);
+    border-top: 1px solid var(--app-border);
+}
+.player-list .players-search p { font-size: var(--app-font-size-small); }
+.player-list .app-table thead a {
+    display: block;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+}
+.player-list .players-pages {
+    flex-wrap: wrap;
+    justify-content: center;
+    padding: var(--app-space);
+}
+.player-list .players-pages :is(a, [aria-current]) {
+    display: grid;
+    place-items: center;
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 6px;
+}
+.player-list .players-pages a { color: var(--app-accent); background: var(--app-main-bg); }
+.player-list .players-pages [aria-current] { color: var(--app-active-text); background: var(--app-accent); }
+.player-list .players-results .app-empty { padding: var(--app-card-padding); }
+
+@media (max-width: 768px) {
+    .player-list .players-meta { margin-inline-start: 0; }
+    .player-list .app-table .app-sticky-column {
+        --name-width: clamp(104px, 32vw, 128px);
+        width: var(--name-width);
+        min-width: var(--name-width);
+        max-width: var(--name-width);
+        padding-inline: var(--app-space-sm);
+    }
+    .player-list .app-table tbody .app-sticky-column { background-color: var(--app-card-bg); }
+    .player-list .app-table tbody tr:nth-child(even) .app-sticky-column { background-color: var(--app-main-bg); }
+    .player-list .app-table tbody tr:hover .app-sticky-column { background-color: var(--app-table-hover-bg); }
+}

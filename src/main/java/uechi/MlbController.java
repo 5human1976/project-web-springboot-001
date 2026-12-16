@@ -2,6 +2,9 @@ package uechi;
 
 import uechi.assets.AssetReference;
 import uechi.assets.MlbAssetModelAssembler;
+import uechi.players.MlbPlayerListNavigation;
+
+import jakarta.servlet.http.HttpServletRequest;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -23,6 +26,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.servlet.HandlerMapping;
 
 /**
  * 【ソースファイル名】
@@ -31,13 +35,13 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
  * 【概要】
  * /mlbへのGETリクエストに対してMLB試合情報の画面を表示するクラスです。
  * 対象日の試合一覧や指定された試合の詳細情報を取得し、Thymeleafの画面に渡します。
- * 選手詳細画面にはプロフィールと元のチームや試合へ戻るための情報を渡します。
+ * 選手詳細画面にはプロフィールと選手一覧・チーム詳細・試合詳細への復帰情報を渡します。
  * チーム一覧画面ではリーグ・地区の初期条件を検証し、球団情報を6地区へ分類して渡します。
  * 順位表画面では指定年度を検証し、年度別の地区順位と年度の選択肢を渡します。
  * ポストシーズン画面では対応年度を検証してトーナメントの表示情報を渡し、詳細画面との往復で選択年度を保持します。
  *
  * 【作成日】2026-10-21
- * 【最終更新日】2026-12-14
+ * 【最終更新日】2026-12-16
  *
  * @author masa
  * @version 1.0
@@ -46,6 +50,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class MlbController {
 
     private static final int DEFAULT_POSTSEASON_SEASON = 2025;
+    private static final String PLAYER_DETAIL_PATH = "/mlb/player/{playerId}";
 
     // チーム一覧の検索条件として受け付ける値を定義します。
     private static final Set<String> TEAM_LEAGUE_FILTERS = Set.of("all", "AL", "NL");
@@ -115,6 +120,23 @@ public class MlbController {
     public AssetReference mlbLogo() {
         // 全Controller画面から共通ヘッダー用ロゴ参照を取得できるようにします。
         return mlbAssetModelAssembler.mlbLogo();
+    }
+
+    @ModelAttribute
+    void preparePlayerListReturn(HttpServletRequest request, Model model) {
+        // 選手一覧から直接開いた選手詳細だけに復帰情報を設定します。
+        if (!PLAYER_DETAIL_PATH.equals(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE))
+                || !"players".equals(request.getParameter("from")) || request.getParameterValues("from").length != 1
+                || request.getParameter("teamId") != null || request.getParameter("gamePk") != null) {
+            return;
+        }
+        try {
+            model.addAttribute("listReturn", MlbPlayerListNavigation.returnUrl(request.getParameterMap()));
+        } catch (IllegalArgumentException ex) {
+            // 不正な復帰条件を引き継がず、詳細の取得結果にかかわらず一覧への導線を維持します。
+            model.addAttribute("listReturn", "/mlb/players");
+            model.addAttribute("listWarning", "検索条件を復元できないため、選手一覧の初期画面に戻ります。");
+        }
     }
 
     private void addLeagueLogos(Model model) {
@@ -332,12 +354,12 @@ public class MlbController {
     }
 
     /**
-     * 選手プロフィールと元のチームや試合へ戻るための情報を選手詳細画面に渡します。
+     * 選手プロフィールと年度別成績を表示し、遷移元に応じた戻り先を維持します。
      *
      * @param playerId URLのパスに含まれるMLBの選手識別ID
      * @param teamId 戻り先のチームID。未指定の場合はnull
-     * @param season チーム詳細で選択した年度。未指定の場合はnull
-     * @param from 戻り先の判定に使用する遷移元。順位表からの場合はstandings
+     * @param season 遷移元で選択した年度。未指定の場合はnull
+     * @param from 戻り先の判定に使用する遷移元。選手一覧からの場合はplayers
      * @param league チーム一覧のリーグ絞り込み。from=teamsの場合に検証して保持
      * @param division チーム一覧の地区絞り込み。from=teamsの場合に検証して保持
      * @param postseasonSeason ポストシーズンの年度。未指定または不正な場合は無効
@@ -346,7 +368,7 @@ public class MlbController {
      * @param model 画面に渡すデータを保持するモデル
      * @return 選手詳細のテンプレートを指定するビュー名
      */
-    @GetMapping("/mlb/player/{playerId}")
+    @GetMapping(PLAYER_DETAIL_PATH)
     public String player(
             @PathVariable("playerId") long playerId,
             @RequestParam(name = "teamId", required = false) Long teamId,

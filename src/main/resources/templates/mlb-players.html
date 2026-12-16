@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MLB 選手一覧</title>
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/pages/player-list.css}">
+    <script th:src="@{/js/layout.js}" defer></script>
+    <script th:src="@{/js/player-list.js}" defer></script>
+</head>
+<body class="app-layout">
+<header th:replace="~{fragments/header :: header}"></header>
+<aside th:replace="~{fragments/sidebar :: sidebar('players')}"></aside>
+<main class="app-main player-list" id="main-content" tabindex="0">
+    <h1>MLB 選手一覧</h1>
+    <section class="app-card" aria-label="年度選択とデータ更新">
+        <div class="players-toolbar">
+            <form method="get" th:action="@{/mlb/players}">
+                <label for="season" class="app-form-label">年度</label>
+                <select name="season" id="season" class="app-select" required>
+                    <option th:if="${season == null}" value="" selected>年度を選択</option>
+                    <option th:each="year : ${seasonOptions}" th:value="${year}"
+                            th:selected="${year == season}" th:text="|${year}年|"></option>
+                </select>
+                <button type="submit" class="app-button app-button-primary">表示</button>
+            </form>
+            <form th:if="${season != null}" method="post" th:action="@{/mlb/players/refresh}">
+                <input th:each="entry : ${params}" type="hidden" th:name="${entry.key}" th:value="${entry.value}">
+                <input type="hidden" name="refreshToken" th:value="${refreshToken}">
+                <button type="submit" class="app-button app-button-secondary" th:text="|${season}年のデータ更新|"></button>
+            </form>
+            <div class="players-meta" th:if="${state != null}">
+                <span th:switch="${state}">
+                    <span th:case="'FRESH'" class="app-status app-status-final">取得済み</span>
+                    <span th:case="'PARTIAL'" class="app-status app-status-delayed">一部取得</span>
+                    <span th:case="'STALE'" class="app-status app-status-delayed">前回のデータ</span>
+                    <span th:case="'UNAVAILABLE'" class="app-status app-status-live">取得失敗</span>
+                </span>
+                <span><span th:text="${state == 'STALE' ? '前回成功日時' : 'API取得日時'}"></span>（日本時間）
+                    <strong th:text="${fetchedAt}"></strong></span>
+            </div>
+        </div>
+        <p class="players-busy" role="status" hidden>選手情報を取得しています。しばらくお待ちください。</p>
+        <p th:if="${refreshNotice != null}" role="status" th:text="${refreshNotice}"></p>
+        <p th:if="${errorMessage != null}" class="app-alert app-alert-error" role="alert" th:text="${errorMessage}"></p>
+        <p th:if="${state == 'UNAVAILABLE'}" class="app-alert app-alert-error" role="alert">選手情報を取得できませんでした。時間をおいて再度お試しください。</p>
+        <div th:if="${state == 'PARTIAL' or state == 'STALE' or not #lists.isEmpty(warnings)}"
+             class="app-alert players-warning" role="alert">
+            <span th:if="${state == 'PARTIAL'}">一部の補助情報を取得できませんでした。取得できた情報を表示しています。</span>
+            <span th:if="${state == 'STALE'}">更新に失敗したため、前回正常に取得した選手情報を表示しています。</span>
+            <div th:each="warning : ${warnings}" th:text="${warning}"></div>
+        </div>
+    </section>
+
+    <details class="app-card players-search" th:open="${errorMessage != null or (result != null and result.count == 0)}">
+        <summary>検索・絞り込み<span th:if="${filtered == true}">（条件指定中）</span></summary>
+        <form method="get" th:action="@{/mlb/players}">
+            <input type="hidden" name="season" th:value="${season ?: seasonOptions[0]}">
+            <div class="players-fields">
+                <label>選手名（英語・日本語）<input class="app-input" type="search" name="name" th:value="${params['name']}" placeholder="名前の一部を入力"></label>
+                <label>球団<select class="app-select" name="teamId">
+                    <option value="">すべて</option>
+                    <option th:if="${params['teamId'] != null and !teams.containsKey(params['teamId'])}" th:value="${params['teamId']}" th:text="${params['teamId']}" selected></option>
+                    <option th:each="team : ${teams}" th:value="${team.key}" th:selected="${params['teamId'] == team.key}" th:text="${team.value}"></option>
+                </select></label>
+                <label>リーグ<select class="app-select" name="league">
+                    <option value="">すべて</option>
+                    <option value="AL" th:selected="${params['league'] == 'AL'}">AL</option>
+                    <option value="NL" th:selected="${params['league'] == 'NL'}">NL</option>
+                </select></label>
+                <label>地区<select class="app-select" name="division">
+                    <option value="">すべて</option>
+                    <option value="200" th:selected="${params['division'] == '200'}">AL 西地区</option>
+                    <option value="201" th:selected="${params['division'] == '201'}">AL 東地区</option>
+                    <option value="202" th:selected="${params['division'] == '202'}">AL 中地区</option>
+                    <option value="203" th:selected="${params['division'] == '203'}">NL 西地区</option>
+                    <option value="204" th:selected="${params['division'] == '204'}">NL 東地区</option>
+                    <option value="205" th:selected="${params['division'] == '205'}">NL 中地区</option>
+                </select></label>
+                <label>背番号（完全一致）<input class="app-input" name="number" inputmode="numeric" maxlength="20" pattern="[0-9]+" th:value="${params['number']}"></label>
+                <label>ポジション検索方式<select class="app-select" name="positionMode">
+                    <option value="played">実出場ポジション</option>
+                    <option value="primary" th:selected="${params['positionMode'] == 'primary'}">主ポジション</option>
+                </select></label>
+                <label>ポジション<select class="app-select" name="position">
+                    <option value="">すべて</option>
+                    <optgroup label="ポジション">
+                        <option th:each="pos : ${positions}" th:value="${pos}" th:text="${pos}" th:selected="${params['position'] == pos}"></option>
+                    </optgroup>
+                    <optgroup label="グループ">
+                        <option value="IF" th:selected="${params['position'] == 'IF'}">内野手</option>
+                        <option value="fielder" th:selected="${params['position'] == 'fielder'}">野手（DHを除く）</option>
+                    </optgroup>
+                </select></label>
+                <label>打席<select class="app-select" name="batSide">
+                    <option value="">すべて</option>
+                    <option th:each="side : ${ {'R','L','S'} }" th:value="${side}" th:selected="${params['batSide'] == side}" th:text="${sides[side]}"></option>
+                </select></label>
+                <label>投球<select class="app-select" name="pitchHand">
+                    <option value="">すべて</option>
+                    <option th:each="side : ${ {'R','L','S'} }" th:value="${side}" th:selected="${params['pitchHand'] == side}" th:text="${sides[side]}"></option>
+                </select></label>
+                <fieldset><legend>年齢（歳）</legend>
+                    <div class="players-range">
+                        <input class="app-input" type="number" min="0" max="100" name="minAge" aria-label="年齢の下限" placeholder="下限" th:value="${params['minAge']}"> ～
+                        <input class="app-input" type="number" min="0" max="100" name="maxAge" aria-label="年齢の上限" placeholder="上限" th:value="${params['maxAge']}">
+                    </div>
+                </fieldset>
+                <fieldset><legend>身長（cm）</legend>
+                    <div class="players-range">
+                        <input class="app-input" type="number" min="0" max="999" name="minHeight" aria-label="身長の下限" placeholder="下限" th:value="${params['minHeight']}"> ～
+                        <input class="app-input" type="number" min="0" max="999" name="maxHeight" aria-label="身長の上限" placeholder="上限" th:value="${params['maxHeight']}">
+                    </div>
+                </fieldset>
+                <fieldset><legend>体重（kg）</legend>
+                    <div class="players-range">
+                        <input class="app-input" type="number" min="0" max="999" name="minWeight" aria-label="体重の下限" placeholder="下限" th:value="${params['minWeight']}"> ～
+                        <input class="app-input" type="number" min="0" max="999" name="maxWeight" aria-label="体重の上限" placeholder="上限" th:value="${params['maxWeight']}">
+                    </div>
+                </fieldset>
+                <label>出身国<select class="app-select" name="country">
+                    <option value="">すべて</option>
+                    <option th:if="${params['country'] != null and !countries.containsKey(params['country'])}" th:value="${params['country']}" th:text="${params['country']}" selected></option>
+                    <option th:each="country : ${countries}" th:value="${country.key}" th:selected="${params['country'] == country.key}" th:text="${country.value}"></option>
+                </select></label>
+                <label>選手ID<input class="app-input" name="playerId" inputmode="numeric" pattern="[1-9][0-9]*" maxlength="19" th:value="${params['playerId']}"></label>
+            </div>
+            <p>OFは外野全体を表します。実出場のTWPは、主ポジションがTWPで、同一球団で投手と野手（DHを含む）の両方として出場した選手が対象です。</p>
+            <div class="players-actions">
+                <label>並び順<select name="sort" class="app-select">
+                    <option th:each="key,i : ${sortKeys}" th:value="${key}" th:selected="${key == sort}" th:text="${sortLabels[i.index]}"></option>
+                </select></label>
+                <label>方向<select name="direction" class="app-select">
+                    <option value="asc">昇順</option><option value="desc" th:selected="${direction == 'desc'}">降順</option>
+                </select></label>
+                <label>表示件数<select class="app-select" name="size">
+                    <option th:each="n : ${ {25,50,100} }" th:value="${n}" th:selected="${size == n}" th:text="|${n}件|"></option>
+                </select></label>
+                <button class="app-button app-button-primary" type="submit">検索</button>
+                <a class="app-button" th:href="@{/mlb/players(season=${season ?: seasonOptions[0]})}">条件クリア</a>
+            </div>
+        </form>
+    </details>
+
+    <section th:if="${rows != null}" class="app-card players-results" aria-labelledby="players-title">
+        <div class="players-summary">
+            <h2 id="players-title"><span th:text="|${season}年|"></span>の出場選手 <strong th:text="|${total}人|"></strong></h2>
+            <span>検索結果 <strong th:text="|${result.count}人|"></strong></span>
+            <span th:if="${result.count > 0}" th:text="|${result.from}～${result.to}件表示|"></span>
+            <span th:text="|${sortLabels[sortKeys.indexOf(sort)]}・${direction == 'asc' ? '昇順' : '降順'}|"></span>
+        </div>
+        <p th:if="${total == 0}" class="app-empty">この年度に出場実績のある選手はいません。</p>
+        <p th:if="${total > 0 and result.count == 0}" class="app-empty">条件に一致する選手はいません。検索条件を変更してください。</p>
+        <div th:if="${result.count > 0}" class="app-table-scroll" tabindex="0" role="region" aria-label="年度別選手一覧">
+            <table class="app-table">
+                <thead>
+                <tr>
+                    <th scope="col" class="app-sticky-column" th:attr="aria-sort=${sort == 'name' ? (direction == 'asc' ? 'ascending' : 'descending') : null}">
+                        <a th:href="@{${sorts['name']}}">選手名<span th:if="${sort == 'name'}" th:text="${direction == 'asc' ? ' ↑' : ' ↓'}"></span></a>
+                    </th>
+                    <th scope="col" th:attr="aria-sort=${sort == 'team' or sort == 'number' or sort == 'playedPosition' ? (direction == 'asc' ? 'ascending' : 'descending') : null}">
+                        <div class="players-club"><a th:href="@{${sorts['team']}}">所属球団<span th:if="${sort == 'team'}" th:text="${direction == 'asc' ? ' ↑' : ' ↓'}"></span></a><a th:href="@{${sorts['number']}}">背番号<span th:if="${sort == 'number'}" th:text="${direction == 'asc' ? ' ↑' : ' ↓'}"></span></a><a th:href="@{${sorts['playedPosition']}}">実出場<span th:if="${sort == 'playedPosition'}" th:text="${direction == 'asc' ? ' ↑' : ' ↓'}"></span></a></div>
+                    </th>
+                    <th scope="col" th:attr="aria-sort=${sort == 'primaryPosition' ? (direction == 'asc' ? 'ascending' : 'descending') : null}">
+                        <a th:href="@{${sorts['primaryPosition']}}">主ポジション<span th:if="${sort == 'primaryPosition'}" th:text="${direction == 'asc' ? ' ↑' : ' ↓'}"></span></a>
+                    </th>
+                    <th scope="col" class="app-table-number" th:attr="aria-sort=${sort == 'age' ? (direction == 'asc' ? 'ascending' : 'descending') : null}">
+                        <a th:href="@{${sorts['age']}}">年齢（歳）<span th:if="${sort == 'age'}" th:text="${direction == 'asc' ? ' ↑' : ' ↓'}"></span></a>
+                    </th>
+                    <th scope="col" th:attr="aria-sort=${sort == 'batSide' ? (direction == 'asc' ? 'ascending' : 'descending') : null}">
+                        <a th:href="@{${sorts['batSide']}}">打席<span th:if="${sort == 'batSide'}" th:text="${direction == 'asc' ? ' ↑' : ' ↓'}"></span></a>
+                    </th>
+                    <th scope="col" th:attr="aria-sort=${sort == 'pitchHand' ? (direction == 'asc' ? 'ascending' : 'descending') : null}">
+                        <a th:href="@{${sorts['pitchHand']}}">投球<span th:if="${sort == 'pitchHand'}" th:text="${direction == 'asc' ? ' ↑' : ' ↓'}"></span></a>
+                    </th>
+                    <th scope="col" class="app-table-number" th:attr="aria-sort=${sort == 'height' ? (direction == 'asc' ? 'ascending' : 'descending') : null}">
+                        <a th:href="@{${sorts['height']}}">身長（cm）<span th:if="${sort == 'height'}" th:text="${direction == 'asc' ? ' ↑' : ' ↓'}"></span></a>
+                    </th>
+                    <th scope="col" class="app-table-number" th:attr="aria-sort=${sort == 'weight' ? (direction == 'asc' ? 'ascending' : 'descending') : null}">
+                        <a th:href="@{${sorts['weight']}}">体重（kg）<span th:if="${sort == 'weight'}" th:text="${direction == 'asc' ? ' ↑' : ' ↓'}"></span></a>
+                    </th>
+                    <th scope="col" th:attr="aria-sort=${sort == 'country' ? (direction == 'asc' ? 'ascending' : 'descending') : null}">
+                        <a th:href="@{${sorts['country']}}">出身国<span th:if="${sort == 'country'}" th:text="${direction == 'asc' ? ' ↑' : ' ↓'}"></span></a>
+                    </th>
+                    <th scope="col" class="app-table-number" th:attr="aria-sort=${sort == 'id' ? (direction == 'asc' ? 'ascending' : 'descending') : null}">
+                        <a th:href="@{${sorts['id']}}">選手ID<span th:if="${sort == 'id'}" th:text="${direction == 'asc' ? ' ↑' : ' ↓'}"></span></a>
+                    </th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="row : ${rows}" th:with="p=${row.player}">
+                    <th scope="row" class="app-sticky-column">
+                        <a class="app-link players-name" th:href="@{${row.detailUrl}}">
+                            <span lang="en" th:text="${p.fullName ?: '-'}"></span>
+                            <span th:if="${!#strings.isEmpty(p.japaneseName) and p.japaneseName != p.fullName}"
+                                  class="players-ja" th:text="${p.japaneseName}"></span>
+                        </a>
+                    </th>
+                    <td>
+                        <div class="players-club" th:each="club : ${p.memberships}">
+                            <span class="players-team" lang="en" th:with="logo=${teamLogos.get(club.teamId)}">
+                                <img th:if="${club.logoEligible and logo != null and logo.available}"
+                                     class="team-logo team-logo-table" th:src="@{${logo.url}}" alt="">
+                                <span><strong th:text="${club.abbreviation ?: '-'}"></strong>
+                                    <span th:text="${club.teamName ?: '-'}"></span></span>
+                            </span>
+                            <span>
+                                <span th:if="${#lists.isEmpty(club.jerseyNumbers)}">-</span>
+                                <th:block th:each="number, loop : ${club.jerseyNumbers}"><span th:if="${!loop.first}"> / </span><span
+                                    th:text="${number}"></span><small th:if="${club.provisionalNumbers.contains(number)}">（参考）</small></th:block>
+                            </span>
+                            <span th:text="${club.playedPositions.isEmpty() ? '-' : #strings.setJoin(club.playedPositions, ' / ')}"></span>
+                        </div>
+                        <div class="players-club" th:if="${#lists.isEmpty(p.memberships)}"><span>-</span><span>-</span><span>-</span></div>
+                    </td>
+                    <td th:text="${p.primaryPosition ?: '-'}"></td>
+                    <td class="app-table-number" th:text="${p.age ?: '-'}"></td>
+                    <td th:text="${sides[p.batSide ?: ''] ?: '-'}"></td>
+                    <td th:text="${sides[p.pitchHand ?: ''] ?: '-'}"></td>
+                    <td class="app-table-number" th:text="${p.heightCm ?: '-'}"></td>
+                    <td class="app-table-number" th:text="${p.weightKg ?: '-'}"></td>
+                    <td th:text="${row.country}"></td>
+                    <td class="app-table-number" th:text="${p.playerId}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <nav th:if="${result.pages > 1}" class="players-pages" aria-label="ページ移動">
+            <a th:if="${result.page > 1}" th:href="@{${pages[result.page - 1]}}" rel="prev">前へ</a>
+            <th:block th:each="entry : ${pages}">
+                <span th:if="${entry.key == result.page - 2 and entry.key > 2}" aria-hidden="true">…</span>
+                <span th:if="${entry.key == result.page}" aria-current="page" th:text="${entry.key}"></span>
+                <a th:unless="${entry.key == result.page}" th:href="@{${entry.value}}" th:text="${entry.key}"></a>
+                <span th:if="${entry.key == result.page + 2 and entry.key < result.pages - 1}" aria-hidden="true">…</span>
+            </th:block>
+            <a th:if="${result.page < result.pages}" th:href="@{${pages[result.page + 1]}}" rel="next">次へ</a>
+        </nav>
+    </section>
+    <section class="app-card players-notes">
+        <h2>データについて</h2>
+        <ul>
+            <li>年齢は対象年度の12月31日時点です。</li>
+            <li>身長・体重は取得したプロフィール情報であり、対象年度当時の値とは限りません。</li>
+            <li>主ポジションと実出場ポジションは異なる場合があります。</li>
+            <li>背番号は確認できた年度別・球団別情報です。実際に着用した全番号を保証するものではありません。「参考」は登録履歴に基づく番号です。</li>
+        </ul>
+    </section>
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
+</main>
+</body>
+</html>

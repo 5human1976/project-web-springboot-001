@@ -3,6 +3,8 @@ package uechi;
 import uechi.assets.AssetReference;
 import uechi.assets.MlbAssetModelAssembler;
 import uechi.players.MlbPlayerListNavigation;
+import uechi.rankings.hitting.MlbHittingRankingCache;
+import uechi.rankings.hitting.MlbHittingRankingNavigation;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -16,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.IntStream;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -41,7 +44,7 @@ import org.springframework.web.servlet.HandlerMapping;
  * ポストシーズン画面では対応年度を検証してトーナメントの表示情報を渡し、詳細画面との往復で選択年度を保持します。
  *
  * 【作成日】2026-10-21
- * 【最終更新日】2026-12-16
+ * 【最終更新日】2026-12-17
  *
  * @author masa
  * @version 1.0
@@ -88,6 +91,10 @@ public class MlbController {
     // MLB・リーグ・球団ロゴの参照情報を組み立てるAssemblerを保持します。
     private final MlbAssetModelAssembler mlbAssetModelAssembler;
 
+    // 年度別の球団情報が残っている場合だけ、追加通信なしで復帰条件の照合に使用します。
+    @Autowired(required = false)
+    private MlbHittingRankingCache hittingCache;
+
     /**
      * 試合情報の取得に使用するServiceを受け取ります。
      *
@@ -124,9 +131,15 @@ public class MlbController {
 
     @ModelAttribute
     void preparePlayerListReturn(HttpServletRequest request, Model model) {
-        // 選手一覧から直接開いた選手詳細だけに復帰情報を設定します。
-        if (!PLAYER_DETAIL_PATH.equals(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE))
-                || !"players".equals(request.getParameter("from")) || request.getParameterValues("from").length != 1
+        // 選手の取得成否にかかわらず、遷移元ごとに独立した復帰条件を準備します。
+        if (!PLAYER_DETAIL_PATH.equals(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE))) {
+            return;
+        }
+        if ("hitting".equals(request.getParameter("from"))) {
+            model.addAttribute("hittingReturn", MlbHittingRankingNavigation.returnUrl(request.getParameterMap(), hittingCache));
+            return;
+        }
+        if (!"players".equals(request.getParameter("from")) || request.getParameterValues("from").length != 1
                 || request.getParameter("teamId") != null || request.getParameter("gamePk") != null) {
             return;
         }
@@ -359,7 +372,7 @@ public class MlbController {
      * @param playerId URLのパスに含まれるMLBの選手識別ID
      * @param teamId 戻り先のチームID。未指定の場合はnull
      * @param season 遷移元で選択した年度。未指定の場合はnull
-     * @param from 戻り先の判定に使用する遷移元。選手一覧からの場合はplayers
+     * @param from 戻り先の判定に使用する遷移元。選手一覧はplayers、打撃ランキングはhitting
      * @param league チーム一覧のリーグ絞り込み。from=teamsの場合に検証して保持
      * @param division チーム一覧の地区絞り込み。from=teamsの場合に検証して保持
      * @param postseasonSeason ポストシーズンの年度。未指定または不正な場合は無効

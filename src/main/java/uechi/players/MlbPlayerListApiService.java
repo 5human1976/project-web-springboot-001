@@ -9,11 +9,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
-import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.ZonedDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -21,11 +18,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -33,6 +27,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import uechi.MlbApiThrottle;
 import uechi.players.MlbPlayerSeasonData.TeamOption;
 
 /**
@@ -43,14 +38,13 @@ import uechi.players.MlbPlayerSeasonData.TeamOption;
  * MLBの年度別選手一覧に必要なAPIを呼び出し、応答の構造と取得件数を検証します。
  *
  * 【作成日】2026-12-15
- * 【最終更新日】2026-12-16
+ * 【最終更新日】2026-12-17
  *
  * @author masa
  * @version 1.0
  */
 @Service
 public class MlbPlayerListApiService {
-    private static final Logger LOG = LoggerFactory.getLogger(MlbPlayerListApiService.class);
     private static final String BASE = "https://statsapi.mlb.com/api/v1/";
     private static final List<String> GROUPS = List.of("hitting", "pitching", "fielding");
     private static final String GROUP = String.join(",", GROUPS);
@@ -59,9 +53,8 @@ public class MlbPlayerListApiService {
     private final HttpClient client;
     private final JsonMapper mapper;
     private final Clock clock;
-    private final AtomicReference<Instant> blockedUntil = new AtomicReference<>(Instant.MIN);
+    private final MlbApiThrottle throttle;
 
-    @Autowired
     public MlbPlayerListApiService(HttpClient client, JsonMapper mapper) {
         // 共有のHTTPクライアントとJackson 3を利用します。
         this(client, mapper, Clock.systemUTC());
@@ -69,6 +62,18 @@ public class MlbPlayerListApiService {
 
     MlbPlayerListApiService(HttpClient client, JsonMapper mapper, Clock clock) {
         // 再試行可能時刻をテストでも再現できるようにします。
+        this(client, mapper, clock, new MlbApiThrottle(clock));
+    }
+
+    @Autowired
+    public MlbPlayerListApiService(HttpClient client, JsonMapper mapper, MlbApiThrottle throttle) {
+        // 本番の取得処理にはランキングと同じ抑止状態を使用します。
+        this(client, mapper, Clock.systemUTC(), throttle);
+    }
+
+    private MlbPlayerListApiService(HttpClient client, JsonMapper mapper, Clock clock, MlbApiThrottle throttle) {
+        // 年度取得の時計とホスト共通の制限を分けて保持します。
+        this.throttle = throttle;
         this.client = client;
         this.mapper = mapper;
         this.clock = clock;
@@ -89,22 +94,7 @@ public class MlbPlayerListApiService {
 
     boolean limited() {
         // 年度と手動更新の有無にかかわらず同じホストの期限を参照します。
-        return clock.instant().isBefore(blockedUntil.get());
-    }
-
-    private void throttle(String header) {
-        // 秒数とHTTP日時の両形式を解釈し、不正値や過去日時には60秒を適用します。
-        Instant now = clock.instant();
-        Instant until;
-        try {
-            until = header.matches("[0-9]+") ? now.plusSeconds(Long.parseLong(header))
-                    : ZonedDateTime.parse(header, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
-        } catch (DateTimeException | ArithmeticException | NumberFormatException ex) {
-            until = now.plusSeconds(60);
-        }
-        Instant deadline = until.isAfter(now) ? until : now.plusSeconds(60);
-        blockedUntil.accumulateAndGet(deadline, (a, b) -> a.isAfter(b) ? a : b);
-        LOG.warn("MLB API HTTP 429、再開可能時刻 {}", blockedUntil.get());
+        return throttle.limited();
     }
 
     /** 年度取得ごとに通信件数と処理期限を管理します。 */
@@ -137,7 +127,7 @@ public class MlbPlayerListApiService {
                 var response = client.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 if (response.statusCode() == 429) {
                     stopped = true;
-                    throttle(response.headers().firstValue("Retry-After").orElse("").strip());
+                    throttle.recordLimit(response.headers().firstValue("Retry-After").orElse("").strip());
                 }
                 if (response.statusCode() != 200) {
                     throw new Failure("HTTP " + response.statusCode());

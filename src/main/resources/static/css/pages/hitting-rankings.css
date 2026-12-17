@@ -1,0 +1,70 @@
+.hitting {
+    --rank-width: 64px;
+    --name-width: 200px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.hitting .app-card { min-width: 0; max-width: 100%; }
+.hitting-controls, .hitting form, .hitting-meta {
+    display: flex;
+    align-items: end;
+    flex-wrap: wrap;
+    gap: var(--app-space-sm) var(--app-space-md);
+}
+.hitting label { display: grid; gap: var(--app-space-xs); }
+.hitting form, .hitting label, .hitting select { min-width: 0; max-width: 100%; }
+.hitting-meta, .hitting-note, .hitting small, .hitting details { font-size: var(--app-font-size-small); }
+.hitting-meta, .hitting-note, .hitting .app-table-scroll { margin-top: var(--app-space-md); }
+.hitting summary { color: var(--app-accent); cursor: pointer; }
+.hitting ul { columns: 13rem; }
+.hitting .app-table {
+    table-layout: fixed;
+    width: calc(var(--rank-width) + var(--name-width) + 220px + 25 * 76px);
+    border-collapse: separate;
+    border-spacing: 0;
+    font-variant-numeric: tabular-nums;
+}
+.hitting .rank { width: var(--rank-width); }
+.hitting .name { width: var(--name-width); }
+.hitting .teams { width: 220px; }
+.hitting .app-table :is(td, th) { text-align: right; padding: 10px 8px; }
+.hitting .app-table tr > :is(:nth-child(2), :nth-child(3)) { text-align: left; white-space: normal; }
+.hitting td span, .hitting small { display: block; }
+.hitting-player { display: block; }
+.hitting-team { display: flex; align-items: center; }
+.hitting-team > span { min-width: 0; }
+.hitting-team + .hitting-team { margin-top: var(--app-space-sm); }
+.hitting .app-table tr > :nth-child(-n+2) { position: sticky; left: 0; z-index: 1; }
+.hitting .app-table tr > :first-child { text-align: center; padding-inline: 2px; }
+.hitting .app-table tr > :nth-child(2) { left: var(--rank-width); box-shadow: 2px 0 var(--app-border); }
+.hitting tbody tr > :nth-child(-n+2) { background: var(--app-card-bg); }
+.hitting tbody tr:nth-child(even) > :nth-child(-n+2) { background: var(--app-main-bg); }
+.hitting tbody tr:hover > :nth-child(-n+2) { background: var(--app-table-hover-bg, var(--app-card-bg)); }
+.hitting thead [aria-sort] { background: var(--app-accent); }
+.hitting tbody td.is-ranked { background: #e4effb; color: var(--app-header-bg); font-weight: bold; }
+.hitting thead a { display: block; color: inherit; text-decoration: none; }
+.hitting thead a:hover, .hitting thead a:focus-visible { text-decoration: underline; }
+.hitting .app-table-scroll { scroll-padding-inline-start: calc(var(--rank-width) + var(--name-width)); }
+.hitting .filters summary { font-size: 1rem; font-weight: 600; }
+.hitting .filter-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    width: 100%;
+    gap: var(--app-space-md);
+    margin-block: var(--app-space-md);
+}
+.hitting .filter-fields :is(input, select) { min-width: 0; width: 100%; }
+.hitting .ranking-pages { display: flex; align-items: center; gap: var(--app-space-xs); flex-wrap: wrap; margin-block: var(--app-space-sm); }
+.hitting .ranking-pages :is(a, strong) {
+    padding: 6px 10px;
+    border: 1px solid var(--app-border);
+    border-radius: var(--app-control-radius);
+    color: var(--app-accent);
+    text-decoration: none;
+}
+.hitting .ranking-pages :is(strong, a:hover) { color: var(--app-active-text); background: var(--app-accent); }
+@media (max-width: 768px) {
+    .hitting { --rank-width: 44px; --name-width: clamp(104px, 32vw, 128px); }
+    .hitting .app-table { font-size: 14px; }
+    .hitting .app-card { padding-inline: var(--app-space-sm); }
+}

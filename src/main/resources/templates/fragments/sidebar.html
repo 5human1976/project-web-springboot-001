@@ -20,6 +20,9 @@
             <li><a class="app-nav-link" th:href="@{/mlb/players}"
                    th:classappend="${activeMenu == 'players' ? 'is-active' : ''}"
                    th:attr="aria-current=${activeMenu == 'players' ? 'page' : null}">選手一覧</a></li>
+            <li><a class="app-nav-link" th:href="@{/mlb/rankings/hitting}"
+                   th:classappend="${activeMenu == 'hitting' ? 'is-active' : ''}"
+                   th:attr="aria-current=${activeMenu == 'hitting' ? 'page' : null}">打撃成績ランキング</a></li>
         </ul>
     </nav>
 </aside>

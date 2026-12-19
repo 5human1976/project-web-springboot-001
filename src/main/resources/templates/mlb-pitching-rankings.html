@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MLB 投手成績ランキング</title>
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/pages/pitching-rankings.css}">
+    <script th:src="@{/js/layout.js}" defer></script>
+    <script th:src="@{/js/pitching-rankings.js}" defer></script>
+</head>
+<body class="app-layout">
+<header th:replace="~{fragments/header :: header}"></header>
+<aside th:replace="~{fragments/sidebar :: sidebar('pitching')}"></aside>
+<main class="app-main pitching" id="main-content" tabindex="0">
+    <h1>MLB 投手成績ランキング</h1>
+    <section class="app-card" aria-label="年度・試合区分の選択">
+        <div class="pitching-controls">
+            <form method="get" th:action="@{/mlb/rankings/pitching}">
+                <label>年度
+                    <select class="app-select" name="season">
+                        <option th:each="y : ${years}" th:value="${y}" th:selected="${y == season}" th:text="|${y}年|"></option>
+                    </select>
+                </label>
+                <label>試合区分
+                    <select class="app-select" name="gameType">
+                        <option value="R" th:selected="${gameType == 'R'}">レギュラーシーズン</option>
+                        <option value="P" th:selected="${gameType == 'P'}">ポストシーズン</option>
+                    </select>
+                </label>
+                <button class="app-button app-button-primary" type="submit">表示</button>
+            </form>
+            <form th:if="${season != null}" method="post" th:action="@{/mlb/rankings/pitching/refresh}">
+                <input th:each="entry : ${params}" type="hidden" th:name="${entry.key}" th:value="${entry.value}">
+                <input type="hidden" name="refreshToken" th:value="${refreshToken}">
+                <button class="app-button app-button-secondary" type="submit">表示中のデータを更新</button>
+            </form>
+        </div>
+        <p class="app-alert app-alert-error" role="alert" th:if="${invalid}">検索条件を確認してください。年度・リーグ・地区と球団の組み合わせ、年齢範囲、最低投球回の指定にご注意ください。</p>
+        <p role="status" th:if="${refreshNotice != null}" th:text="${refreshNotice}"></p>
+        <div class="pitching-meta" th:if="${state != null}">
+            <strong th:switch="${state}">
+                <span th:case="'FRESH'">取得済み</span>
+                <span th:case="'PARTIAL'">一部取得</span>
+                <span th:case="'STALE'">旧データ</span>
+                <span th:case="'UNAVAILABLE'">取得失敗</span>
+            </strong>
+            <span th:if="${fetchedAt != null}" th:text="|取得日時 ${fetchedAt}（日本時間）|"></span>
+        </div>
+        <p class="app-alert app-alert-error" role="alert" th:if="${state == 'UNAVAILABLE'}">投手成績を取得できません。時間をおいて再度お試しください。</p>
+        <p class="app-alert" role="alert" th:if="${state == 'STALE'}">更新できなかったため、前回取得した成績を表示しています。</p>
+        <p class="app-alert" role="alert" th:each="warning : ${warnings}" th:text="${warning}"></p>
+        <p class="app-alert app-alert-error" role="alert" th:if="${qualificationFailed}">規定投球回情報を取得できません。時間をおいて再度お試しください。</p>
+    </section>
+    <section class="app-card" th:if="${teams != null}">
+        <details class="filters" th:open="${result == null or result.matched == 0}">
+            <summary>検索・絞り込み・並べ替え</summary>
+            <form method="get" th:action="@{/mlb/rankings/pitching}">
+                <input type="hidden" name="season" th:value="${season}">
+                <input type="hidden" name="gameType" th:value="${gameType}">
+                <div class="filter-fields">
+                    <label>選手名（英語・日本語）
+                        <input class="app-input" name="name" maxlength="100" th:value="${params['name']}">
+                    </label>
+                    <label>リーグ
+                        <select class="app-select" name="league">
+                            <option value="">すべて</option>
+                            <option value="AL" th:selected="${params['league'] == 'AL'}">AL</option>
+                            <option value="NL" th:selected="${params['league'] == 'NL'}">NL</option>
+                        </select>
+                    </label>
+                    <label>地区
+                        <select class="app-select" name="division">
+                            <option value="">すべて</option>
+                            <option value="200" th:selected="${params['division'] == '200'}">AL 西地区</option>
+                            <option value="201" th:selected="${params['division'] == '201'}">AL 東地区</option>
+                            <option value="202" th:selected="${params['division'] == '202'}">AL 中地区</option>
+                            <option value="203" th:selected="${params['division'] == '203'}">NL 西地区</option>
+                            <option value="204" th:selected="${params['division'] == '204'}">NL 東地区</option>
+                            <option value="205" th:selected="${params['division'] == '205'}">NL 中地区</option>
+                        </select>
+                    </label>
+                    <label>球団
+                        <select class="app-select" name="teamId">
+                            <option value="">すべて</option>
+                            <option th:each="o : ${teams}" th:value="${o.teamId.toString()}"
+                                    th:selected="${params['teamId'] == o.teamId.toString()}" th:text="${o.name}"></option>
+                        </select>
+                    </label>
+                    <label>主ポジション
+                        <select class="app-select" name="position">
+                            <option value="">すべて</option>
+                            <option th:each="o : ${positions}" th:value="${o}"
+                                    th:selected="${params['position'] == o}" th:text="${o}"></option>
+                        </select>
+                    </label>
+                    <label>登板経験
+                        <select class="app-select" name="role">
+                            <option value="all" th:selected="${params['role'] == null or params['role'] == 'all'}">すべて</option>
+                            <option value="started" th:selected="${params['role'] == 'started'}">先発あり</option>
+                            <option value="relieved" th:selected="${params['role'] == 'relieved'}">救援あり</option>
+                            <option value="starterOnly" th:selected="${params['role'] == 'starterOnly'}">先発のみ</option>
+                            <option value="relieverOnly" th:selected="${params['role'] == 'relieverOnly'}">救援のみ</option>
+                            <option value="both" th:selected="${params['role'] == 'both'}">先発・救援の両方</option>
+                        </select>
+                    </label>
+                    <label>打席
+                        <select class="app-select" name="batSide">
+                            <option value="">すべて</option>
+                            <option value="R" th:selected="${params['batSide'] == 'R'}">右</option>
+                            <option value="L" th:selected="${params['batSide'] == 'L'}">左</option>
+                            <option value="S" th:selected="${params['batSide'] == 'S'}">両</option>
+                        </select>
+                    </label>
+                    <label>投げ腕
+                        <select class="app-select" name="throwSide">
+                            <option value="">すべて</option>
+                            <option value="R" th:selected="${params['throwSide'] == 'R'}">右</option>
+                            <option value="L" th:selected="${params['throwSide'] == 'L'}">左</option>
+                            <option value="S" th:selected="${params['throwSide'] == 'S'}">両</option>
+                        </select>
+                    </label>
+                    <label>出身国
+                        <select class="app-select" name="country">
+                            <option value="">すべて</option>
+                            <option th:each="o : ${countries}" th:value="${o.key}"
+                                    th:selected="${params['country'] == o.key}" th:text="${o.value}"></option>
+                        </select>
+                    </label>
+                    <label>最低年齢
+                        <input class="app-input" name="minAge" type="number" min="0" max="100" th:value="${params['minAge']}">
+                    </label>
+                    <label>最高年齢
+                        <input class="app-input" name="maxAge" type="number" min="0" max="100" th:value="${params['maxAge']}">
+                    </label>
+                    <label>規定投球回
+                        <select class="app-select" name="qualification">
+                            <option value="all" th:selected="${mode == 'all'}">全投手</option>
+                            <option value="qualified" th:selected="${mode == 'qualified'}">規定投球回到達</option>
+                            <option value="custom" th:selected="${mode == 'custom'}">任意指定</option>
+                        </select>
+                    </label>
+                    <label>最低投球回（任意指定時のみ）
+                        <input class="app-input" name="minIP" inputmode="decimal" maxlength="12"
+                               pattern="[0-9]{1,10}([.][012])?" placeholder="例 100.1" title="整数回または端数 .0、.1、.2 で入力してください" th:value="${params['minIP']}">
+                    </label>
+                    <label>最低登板数
+                        <input class="app-input" name="minGames" type="number" min="0" max="2147483647" th:value="${params['minGames']}">
+                    </label>
+                    <label>ランキング項目
+                        <select class="app-select" name="sort">
+                            <option th:each="o : ${metrics}" th:value="${o.key}"
+                                    th:selected="${selected.key == o.key}" th:text="${o.label + '（' + o.description + '）'}"></option>
+                        </select>
+                    </label>
+                    <label>並び順
+                        <select class="app-select" name="direction">
+                            <option value="desc" th:selected="${!ascending}">降順</option>
+                            <option value="asc" th:selected="${ascending}">昇順</option>
+                        </select>
+                    </label>
+                    <label>表示件数
+                        <select class="app-select" name="size">
+                            <option value="25" th:selected="${size.toString() == '25'}">25件</option>
+                            <option value="50" th:selected="${size.toString() == '50'}">50件</option>
+                            <option value="100" th:selected="${size.toString() == '100'}">100件</option>
+                        </select>
+                    </label>
+                </div>
+                <input type="hidden" name="page" value="1">
+                <noscript>任意指定を解除する際は最低投球回を空欄にしてください。</noscript>
+                <button class="app-button app-button-primary" type="submit">検索</button>
+                <a class="app-button app-button-secondary" th:href="@{/mlb/rankings/pitching(season=${season},gameType=${gameType})}">条件クリア</a>
+            </form>
+        </details>
+    </section>
+    <section class="app-card" th:if="${rows != null}">
+        <h2 th:text="|${season}年 ${gameType == 'P' ? 'ポストシーズン' : 'レギュラーシーズン'}|"></h2>
+        <p th:switch="${mode}">
+            <span th:case="'qualified'">規定投球回到達者（MLB API判定）</span>
+            <span th:case="'custom'" th:text="|${params['minIP']}回以上|"></span>
+            <span th:case="'all'">全投手</span>
+        </p>
+        <p class="app-empty" th:if="${total == 0 and mode == 'qualified'}">この年度・試合区分に規定投球回到達者はいません。</p>
+        <p class="app-empty" th:if="${total == 0 and mode != 'qualified'}">この年度・試合区分の投手成績はありません。</p>
+        <p class="app-empty" th:if="${total > 0 and result.matched == 0}">検索結果は0件です。条件を変更してください。</p>
+        <th:block th:if="${result.matched > 0}">
+            <p><strong th:text="|${selected.label}（${selected.description}）${ascending ? '昇順' : '降順'}|"></strong>
+                <span th:text="|検索結果 ${result.matched}人中 ${result.first}～${result.last}人を表示|"></span></p>
+            <nav class="ranking-pages" aria-label="ページ移動">
+                <span th:text="|${result.page} / ${result.pages} ページ|"></span>
+                <a th:if="${result.page > 1}" th:href="@{${pages[result.page - 1]}}">前へ</a>
+                <th:block th:each="link : ${pages}">
+                    <strong th:if="${link.key == result.page}" aria-current="page" th:text="${link.key}"></strong>
+                    <a th:unless="${link.key == result.page}" th:href="@{${link.value}}" th:text="${link.key}"></a>
+                </th:block>
+                <a th:if="${result.page < result.pages}" th:href="@{${pages[result.page + 1]}}">次へ</a>
+            </nav>
+            <details>
+                <summary>成績略称の意味</summary>
+                <ul><li th:each="m : ${metrics}" th:text="|${m.label}　${m.description}|"></li></ul>
+            </details>
+            <div class="app-table-scroll" tabindex="0" role="region" aria-label="投手成績一覧">
+                <table class="app-table">
+                    <colgroup><col class="rank"><col class="name"><col class="teams"><col span="29"></colgroup>
+                    <thead><tr>
+                        <th scope="col">順位</th><th scope="col">選手名</th><th scope="col">所属球団</th><th scope="col">年齢</th>
+                        <th scope="col" th:each="m : ${metrics}" th:title="${m.description}"
+                            th:attr="aria-sort=${m == selected ? (ascending ? 'ascending' : 'descending') : null}">
+                            <a th:href="@{${sorts[m.key]}}" th:text="${m.label + (m == selected ? (ascending ? ' ↑' : ' ↓') : '')}"></a>
+                        </th>
+                    </tr></thead>
+                    <tbody>
+                    <tr th:each="row : ${rows}" th:with="p=${row.player}">
+                        <td th:text="${row.rank ?: '-'}"></td>
+                        <th scope="row">
+                            <a class="app-link pitching-player" th:href="@{${playerDetails[p.playerId]}}">
+                                <span lang="en" th:text="${p.fullName ?: '-'}"></span>
+                                <small th:if="${p.japaneseName != null}" th:text="${p.japaneseName}"></small>
+                            </a>
+                        </th>
+                        <td>
+                            <div class="pitching-team" lang="en" th:each="team : ${p.teams}"
+                                 th:with="logo=${teamLogos[team.teamId]}">
+                                <img th:if="${team.logoAllowed and logo != null and logo.available}"
+                                     class="team-logo team-logo-table" th:src="@{${logo.url}}" alt="">
+                                <span><strong th:text="${team.abbreviation ?: '-'}"></strong>
+                                    <span th:text="${team.name}"></span></span>
+                            </div>
+                            <small th:unless="${p.membershipsComplete}">所属未確認</small>
+                        </td>
+                        <td th:text="${p.age ?: '-'}"></td>
+                        <td th:each="value, i : ${row.cells()}" th:classappend="${metrics[i.index] == selected ? 'is-ranked' : null}" th:text="${value}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="pitching-note">年齢は対象年度の12月31日時点です。球団や登板経験で絞り込んだ場合も年度合算成績を表示します。率は丸める前の値で順位を決定します。</p>
+        </th:block>
+    </section>
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
+</main>
+</body>
+</html>

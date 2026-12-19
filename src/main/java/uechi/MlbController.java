@@ -5,6 +5,8 @@ import uechi.assets.MlbAssetModelAssembler;
 import uechi.players.MlbPlayerListNavigation;
 import uechi.rankings.hitting.MlbHittingRankingCache;
 import uechi.rankings.hitting.MlbHittingRankingNavigation;
+import uechi.rankings.pitching.MlbPitchingRankingCache;
+import uechi.rankings.pitching.MlbPitchingRankingNavigation;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -44,7 +46,7 @@ import org.springframework.web.servlet.HandlerMapping;
  * ポストシーズン画面では対応年度を検証してトーナメントの表示情報を渡し、詳細画面との往復で選択年度を保持します。
  *
  * 【作成日】2026-10-21
- * 【最終更新日】2026-12-17
+ * 【最終更新日】2026-12-19
  *
  * @author masa
  * @version 1.0
@@ -95,6 +97,10 @@ public class MlbController {
     @Autowired(required = false)
     private MlbHittingRankingCache hittingCache;
 
+    // 投手ランキングの復帰条件は投手の年度別球団情報で照合します。
+    @Autowired(required = false)
+    private MlbPitchingRankingCache pitchingCache;
+
     /**
      * 試合情報の取得に使用するServiceを受け取ります。
      *
@@ -133,6 +139,10 @@ public class MlbController {
     void preparePlayerListReturn(HttpServletRequest request, Model model) {
         // 選手の取得成否にかかわらず、遷移元ごとに独立した復帰条件を準備します。
         if (!PLAYER_DETAIL_PATH.equals(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE))) {
+            return;
+        }
+        if ("pitching".equals(request.getParameter("from"))) {
+            model.addAttribute("pitchingReturn", MlbPitchingRankingNavigation.returnUrl(request.getParameterMap(), pitchingCache));
             return;
         }
         if ("hitting".equals(request.getParameter("from"))) {
@@ -372,7 +382,7 @@ public class MlbController {
      * @param playerId URLのパスに含まれるMLBの選手識別ID
      * @param teamId 戻り先のチームID。未指定の場合はnull
      * @param season 遷移元で選択した年度。未指定の場合はnull
-     * @param from 戻り先の判定に使用する遷移元。選手一覧はplayers、打撃ランキングはhitting
+     * @param from 戻り先の判定に使用する遷移元。選手一覧はplayers、打撃ランキングはhitting、投手ランキングはpitching
      * @param league チーム一覧のリーグ絞り込み。from=teamsの場合に検証して保持
      * @param division チーム一覧の地区絞り込み。from=teamsの場合に検証して保持
      * @param postseasonSeason ポストシーズンの年度。未指定または不正な場合は無効

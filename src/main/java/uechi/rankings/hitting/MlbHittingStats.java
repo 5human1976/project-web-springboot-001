@@ -15,7 +15,7 @@ import static uechi.rankings.hitting.MlbHittingMetric.*;
  * 打撃成績の実値と未取得値を区別し、比較に必要な分数を整数精度で求めます。
  *
  * 【作成日】2026-12-17
- * 【最終更新日】2026-12-17
+ * 【最終更新日】2026-12-21
  *
  * @author masa
  * @version 1.0
@@ -29,7 +29,12 @@ public record MlbHittingStats(
         Integer strikeOuts, Integer hitByPitch, BigDecimal obp,
         BigDecimal slg, BigDecimal ops, Integer totalBases,
         Integer groundIntoDoublePlay, Integer sacFlies, Integer sacBunts) {
-    static MlbHittingStats parse(JsonNode node) {
+    /**
+     * 打撃成績の各項目を解析し、欠損と実値ゼロを区別します。
+     * @param node 打撃成績のstat要素
+     * @return 年度別の打撃成績
+     */
+    public static MlbHittingStats parse(JsonNode node) {
         // 指標定義のキーと型に従い、APIの率も丸め直さず保持します。
         return new MlbHittingStats(
                 G.integer(node), PA.integer(node), AB.integer(node), AVG.decimal(node),

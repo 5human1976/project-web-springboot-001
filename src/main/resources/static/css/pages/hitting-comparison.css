@@ -1,0 +1,37 @@
+.comparison { --a: #1762a0; --b: #aa451a; overflow-wrap: anywhere; }
+.comparison [hidden] { display: none; }
+.comparison .pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--app-space-md);
+    align-items: start;
+}
+.comparison .app-card { margin: 0 0 var(--app-space-md); min-width: 0; }
+.comparison #seasons { display: flex; align-items: center; flex-wrap: wrap; gap: var(--app-space-sm); }
+.comparison p, .comparison small { font-size: var(--app-font-size-small); }
+.comparison [role="alert"], .comparison #feedback { color: #943711; }
+.comparison .slot { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; margin-bottom: 16px; }
+.comparison .slot, .comparison .identity { border-top: 4px solid var(--a); padding-top: 12px; }
+.comparison .slot + .slot, .comparison .identity + .identity { border-color: var(--b); }
+.comparison .slot label, .comparison .identity strong { font-weight: bold; color: var(--a); }
+.comparison .slot + .slot label, .comparison .identity + .identity strong { color: var(--b); }
+.comparison select, .comparison input { min-width: 0; max-width: 100%; }
+.comparison .plot, .comparison .bar div { position: relative; min-width: 0; height: 330px; }
+.comparison .radar { max-width: 640px; height: 390px; margin: auto; }
+.comparison .bar { display: grid; grid-template-columns: 40px minmax(0,1fr) auto; gap: 8px; align-items: center; }
+.comparison .bar div { height: 66px; }
+.comparison output { white-space: pre-line; font-variant-numeric: tabular-nums; }
+.comparison table { width: 100%; table-layout: fixed; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.comparison th, .comparison td { padding: 10px; text-align: right; }
+.comparison th:first-child { text-align: left; }
+.comparison thead { background: var(--app-header-bg); color: white; }
+.comparison thead th:nth-child(2) { background: var(--a); }
+.comparison thead th:last-child { background: var(--b); }
+.comparison tbody tr:nth-child(even) { background: var(--app-main-bg); }
+@media (max-width: 900px) {
+    .comparison .pair { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .comparison .plot { height: 300px; }
+    .comparison th, .comparison td { font-size: 14px; padding: 8px 3px; }
+    .comparison small { display: block; font-size: 12px; }
+    .comparison .app-button { margin-bottom: 6px; }
+}

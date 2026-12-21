@@ -26,6 +26,9 @@
             <li><a class="app-nav-link" th:href="@{/mlb/rankings/pitching}"
                    th:classappend="${activeMenu == 'pitching' ? 'is-active' : ''}"
                    th:attr="aria-current=${activeMenu == 'pitching' ? 'page' : null}">投手成績ランキング</a></li>
+            <li><a class="app-nav-link" th:href="@{/mlb/comparisons/hitting}"
+                   th:classappend="${activeMenu == 'comparison' ? 'is-active' : ''}"
+                   th:attr="aria-current=${activeMenu == 'comparison' ? 'page' : null}">野手選手比較</a></li>
         </ul>
     </nav>
 </aside>

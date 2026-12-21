@@ -16,7 +16,7 @@ import uechi.MlbJsonUtils;
  * 打撃24項目のAPIキー・表記・値の検証と比較方法を定義します。
  *
  * 【作成日】2026-12-17
- * 【最終更新日】2026-12-17
+ * 【最終更新日】2026-12-21
  *
  * @author masa
  * @version 1.0
@@ -71,7 +71,12 @@ public enum MlbHittingMetric {
         throw new IllegalArgumentException();
     }
 
-    String format(MlbHittingStats stats) {
+    /**
+     * 成績を指標ごとの表示形式に整えます。
+     * @param stats 打撃成績
+     * @return 表示値または算出不能を示すハイフン
+     */
+    public String format(MlbHittingStats stats) {
         // 順位比較後の表示段階でだけ丸め、分母ゼロと実値ゼロを区別します。
         if (!available(stats)) {
             return "-";

@@ -35,7 +35,7 @@ import uechi.rankings.hitting.MlbHittingSeasonData.Key;
  * 年度・試合区分ごとの打撃成績に所属と選手情報を補完し、必要時だけ規定打席対象者を照合します。
  *
  * 【作成日】2026-12-17
- * 【最終更新日】2026-12-17
+ * 【最終更新日】2026-12-22
  *
  * @author masa
  * @version 1.0
@@ -63,11 +63,31 @@ public class MlbHittingRankingService {
      */
     public Result load(int season, GameType type, boolean manual, boolean qualified) {
         // 規定判定までを一つの取得予算で管理します。
+        return load(season, type, manual, qualified, Deadline.after(Duration.ofSeconds(120)));
+    }
+
+    /**
+     * 比較全体の期限内で年度成績と必要な規定判定を取得します。
+     * @param season 対象年度
+     * @param type 試合区分
+     * @param qualified 規定判定の要否
+     * @param endNanos System.nanoTime基準の取得終了期限
+     * @return 同一世代の成績と規定判定
+     * @throws IllegalArgumentException 年度または区分が不正な場合
+     * @throws IllegalStateException 開始前に期限を超過した場合
+     */
+    public Result loadForComparison(int season, GameType type, boolean qualified, long endNanos) {
+        // 二年度目にも比較開始時の期限を引き継ぎます。
+        return load(season, type, false, qualified, new Deadline(endNanos));
+    }
+
+    private Result load(int season, GameType type, boolean manual, boolean qualified, Deadline deadline) {
+        // 期限を過ぎた要求がキャッシュ取得を開始するのを防止します。
         Key key = new Key(season, type);
         if (season > cache.currentYear()) {
             throw new IllegalArgumentException("未来の年度は指定できません。");
         }
-        Deadline deadline = Deadline.after(Duration.ofSeconds(120));
+        deadline.remaining();
         Result base = cache.get(key, manual, deadline, () -> loadSeason(key, deadline));
         // 世代交代で未判定になった場合だけ、新しい世代で一度再評価します。
         for (int attempt = 0; qualified && attempt < 2; attempt++) {

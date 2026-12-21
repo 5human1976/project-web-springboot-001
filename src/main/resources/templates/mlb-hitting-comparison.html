@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MLB 野手選手比較</title>
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/pages/hitting-comparison.css}">
+    <script defer th:src="@{/js/layout.js}"></script>
+    <script defer th:if="${rows != null}" th:src="@{/vendor/chart.js/4.6.3/chart.umd.min.js}"></script>
+    <script defer th:src="@{/js/hitting-comparison.js}"></script>
+</head>
+<body class="app-layout">
+<header th:replace="~{fragments/header :: header}"></header>
+<aside th:replace="~{fragments/sidebar :: sidebar('comparison')}"></aside>
+<main class="app-main comparison" id="main-content" tabindex="0">
+    <h1>MLB 野手選手比較</h1>
+    <section class="app-card">
+        <form id="seasons" method="get" th:action="@{/mlb/comparisons/hitting}">
+            <label th:each="slot : ${slots}"><span th:text="|${slot.key} 年度|"></span>
+                <select class="app-select" th:name="|season${slot.key}|">
+                    <option th:each="y : ${years}" th:selected="${slot.year == y}" th:value="${y}" th:text="|${y}年|"></option>
+                </select>
+            </label>
+            <label>共通区分
+                <select class="app-select" name="gameType">
+                    <option value="R" th:selected="${gameType == 'R'}">レギュラーシーズン</option>
+                    <option value="P" th:selected="${gameType == 'P'}">ポストシーズン</option>
+                </select>
+            </label>
+            <button class="app-button app-button-secondary">候補を更新</button>
+        </form>
+        <p>年度・区分を変更したら「候補を更新」を押してください。同じ選手は異なる年度で比較できます。</p>
+        <form id="players" method="get" th:action="@{/mlb/comparisons/hitting}">
+            <input type="hidden" name="gameType" th:value="${gameType}">
+            <div class="pair">
+                <div class="slot" th:each="slot : ${slots}">
+                    <input type="hidden" th:name="|season${slot.key}|" th:value="${slot.year}">
+                    <label th:for="|player${slot.key}|" th:text="|選手 ${slot.key}　${slot.year}年|"></label>
+                    <input type="search" class="app-input" hidden placeholder="英語名・日本語名で絞り込み" th:aria-label="|選手${slot.key}を検索|">
+                    <select required class="app-select" th:id="|player${slot.key}|" th:name="|player${slot.key}|">
+                        <option value="">選手を選択</option>
+                        <option th:each="entry : ${slot.options}" th:value="${entry.key}" th:selected="${entry.key == slot.id}" th:text="${entry.value}"></option>
+                    </select>
+                </div>
+            </div>
+            <button class="app-button app-button-primary">比較する</button>
+            <button type="button" hidden id="swap" class="app-button app-button-secondary">A・Bを入れ替え</button>
+            <span id="feedback" role="status"></span>
+        </form>
+        <p role="alert" th:each="warning : ${warnings}" th:text="${warning}"></p>
+    </section>
+    <div th:if="${rows != null}" id="results" th:attr="data-chart=${chart}">
+        <div class="pair">
+            <section class="app-card identity" th:each="side,i : ${sides}">
+                <strong th:text="|${i.first ? 'A' : 'B'}　${side.season}年 / ${gameType}|"></strong>
+                <th:block th:if="${side.item != null}">
+                    <a class="comparison-player" th:href="@{${'/mlb/player/' + side.id + '?' + detailQuery}}">
+                        <h2 th:text="${side.item.fullName ?: ('#' + side.id)}"></h2>
+                        <span th:if="${side.item.japaneseName != null}" th:text="${side.item.japaneseName}"></span>
+                    </a>
+                    <span th:if="${side.item.age != null}" th:text="|年度末 ${side.item.age}歳|"></span>
+                    <div th:each="team : ${side.item.teams}" th:text="|${team.abbreviation} · ${team.name}|"></div>
+                    <p th:text="|${side.qualified == null ? '規定判定なし' : (side.qualified ? '規定到達' : '規定未到達・参考評価')} / PA ${side.item.stats.plateAppearances ?: '-'}|"></p>
+                </th:block>
+                <p th:if="${side.item == null}">対象成績なし</p>
+            </section>
+        </div>
+        <section class="app-card">
+            <h2>打撃の特徴</h2>
+            <p>各年度・区分の規定打席到達者に対する百分位です。三振回避は三振率が低いほど高評価です。</p>
+            <p th:if="${gameType == 'P'}">ポストシーズンは少数打席でも評価が大きく変動します。</p>
+            <div th:if="${radar}" class="plot radar"><canvas id="radar" aria-label="打撃の特徴"></canvas></div>
+            <p id="excluded"></p>
+        </section>
+        <div class="pair">
+            <section class="app-card">
+                <h2>年度別推移</h2>
+                <select class="app-select" id="metric" aria-label="推移の指標">
+                    <option th:each="m : ${metrics}" th:selected="${m.name() == 'HR'}" th:text="${m}"></option>
+                </select>
+                <div class="plot"><canvas id="line" aria-label="年度別推移"></canvas></div>
+            </section>
+            <section class="app-card">
+                <h2>対象年度の成績</h2>
+                <p>目盛りは指標ごとに異なります。</p>
+                <div class="bar" th:each="m : ${metrics}">
+                    <strong th:text="${m}"></strong><div><canvas th:aria-label="${m}"></canvas></div><output></output>
+                </div>
+            </section>
+        </div>
+        <p id="fallback">グラフを表示できない場合は下の比較表をご覧ください。</p>
+        <section class="app-card">
+            <h2>詳細成績比較</h2>
+            <table>
+                <thead><tr><th scope="col">指標</th>
+                    <th scope="col" th:each="s,i : ${sides}" th:text="|${i.first ? 'A' : 'B'} · ${s.season}年 ${gameType} ${s.item?.fullName ?: '-'}|"></th>
+                </tr></thead>
+                <tbody><tr th:each="row : ${rows}">
+                    <th scope="row"><span th:text="${row.metric.label}"></span> <small th:text="${row.metric.description}"></small></th>
+                    <td th:text="${row.a}"></td><td th:text="${row.b}"></td>
+                </tr></tbody>
+            </table>
+        </section>
+    </div>
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
+</main>
+</body>
+</html>

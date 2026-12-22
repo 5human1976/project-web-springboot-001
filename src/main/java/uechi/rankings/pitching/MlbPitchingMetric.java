@@ -16,7 +16,7 @@ import uechi.MlbJsonUtils;
  * 投手28項目のAPIキー・表記・値の検証と比較方法を定義します。
  *
  * 【作成日】2026-12-18
- * 【最終更新日】2026-12-18
+ * 【最終更新日】2026-12-22
  *
  * @author masa
  * @version 1.0
@@ -75,7 +75,33 @@ public enum MlbPitchingMetric {
         throw new IllegalArgumentException();
     }
 
-    String format(MlbPitchingStats stats) {
+    /**
+     * 表示桁に丸める前のグラフ座標を返します。
+     * @param stats 年度合算成績
+     * @return 描画値、算出できない場合はnull
+     */
+    public Double chartValue(MlbPitchingStats stats) {
+        // 投球回の端数はアウト数から実数の回数に変換します。
+        if (!available(stats)) {
+            return null;
+        }
+        if (this == IP) {
+            return stats.outs() / 3.0;
+        }
+        // 率はAPIの丸め済み値を使わず整数比から座標を算出します。
+        if (fraction()) {
+            var ratio = stats.ratio(this);
+            return ratio.numerator().doubleValue() / ratio.denominator().doubleValue();
+        }
+        return value.apply(stats).doubleValue();
+    }
+
+    /**
+     * ランキングと比較表で共通の成績表記を返します。
+     * @param stats 年度合算成績
+     * @return 表示用の成績、未算出の場合はハイフン
+     */
+    public String format(MlbPitchingStats stats) {
         // 順位比較後の表示段階でだけ丸め、分母ゼロと実値ゼロを区別します。
         if (!available(stats)) {
             return "-";

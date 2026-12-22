@@ -39,7 +39,7 @@ import uechi.rankings.pitching.MlbPitchingSeasonData.Key;
  * 年度別投手成績と補助情報を順次取得し、ページ境界と応答の整合性を確認します。
  *
  * 【作成日】2026-12-18
- * 【最終更新日】2026-12-18
+ * 【最終更新日】2026-12-22
  *
  * @author masa
  * @version 1.0
@@ -59,6 +59,21 @@ public class MlbPitchingRankingApiService {
         this.client = client;
         this.mapper = mapper;
         this.throttle = throttle;
+    }
+
+    /**
+     * 年度比較用の投手履歴を、年度取得と同じ通信制限で取得します。
+     * @param playerId 選手ID
+     * @param type 共通の試合区分
+     * @param endNanos 単調時計基準の終了時刻
+     * @return 検証前の年度履歴応答
+     * @throws IllegalStateException 通信失敗または期限切れの場合
+     */
+    public JsonNode pitchingHistory(long playerId, MlbPitchingSeasonData.GameType type, long endNanos) {
+        // 固定の投手履歴パスだけを許可し、共通の受信・展開上限と429制御を適用します。
+        require(playerId > 0 && type != null);
+        return get("people/" + playerId + "/stats?stats=yearByYear&group=pitching&sportId=1&gameType=" + type,
+                new Deadline(endNanos));
     }
 
     record Deadline(long end) {

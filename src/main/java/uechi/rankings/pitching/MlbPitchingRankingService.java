@@ -25,6 +25,7 @@ import tools.jackson.databind.JsonNode;
 import uechi.MlbJsonUtils;
 import uechi.rankings.pitching.MlbPitchingRankingApiService.Deadline;
 import uechi.rankings.pitching.MlbPitchingRankingCache.Result;
+import uechi.rankings.pitching.MlbPitchingSeasonData.FetchIssue;
 import uechi.rankings.pitching.MlbPitchingSeasonData.GameType;
 import uechi.rankings.pitching.MlbPitchingSeasonData.Key;
 
@@ -36,7 +37,7 @@ import uechi.rankings.pitching.MlbPitchingSeasonData.Key;
  * 年度・試合区分ごとの投手成績に所属と選手情報を補完し、必要時だけ規定投球回対象者を照合します。
  *
  * 【作成日】2026-12-18
- * 【最終更新日】2026-12-18
+ * 【最終更新日】2026-12-22
  *
  * @author masa
  * @version 1.0
@@ -64,11 +65,30 @@ public class MlbPitchingRankingService {
      */
     public Result load(int season, GameType type, boolean manual, boolean qualified) {
         // 規定判定までを一つの取得予算で管理します。
+        return load(season, type, manual, qualified, Deadline.after(Duration.ofSeconds(120)));
+    }
+
+    /**
+     * 比較全体の期限を引き継ぎ、規定投球回照合を伴わない年度成績を取得します。
+     * @param season 対象年度
+     * @param type 試合区分
+     * @param endNanos System.nanoTime基準の終了時刻
+     * @return 取得状態と年度合算成績
+     * @throws IllegalStateException 期限超過または中断の場合
+     * @throws IllegalArgumentException 年度または区分が対象外の場合
+     */
+    public Result loadForComparison(int season, GameType type, long endNanos) {
+        // 年度ごとに取得時間が延長されないようにします。
+        return load(season, type, false, false, new Deadline(endNanos));
+    }
+
+    private Result load(int season, GameType type, boolean manual, boolean qualified, Deadline deadline) {
+        // 入力と残り時間を確認してから既存キャッシュに接続します。
+        deadline.remaining();
         Key key = new Key(season, type);
         if (season > cache.currentYear()) {
             throw new IllegalArgumentException("未来の年度は指定できません。");
         }
-        Deadline deadline = Deadline.after(Duration.ofSeconds(120));
         Result base = cache.get(key, manual, deadline, () -> loadSeason(key, deadline));
         // 世代交代で未判定になった場合だけ、新しい世代で一度再評価します。
         for (int attempt = 0; qualified && attempt < 2; attempt++) {
@@ -108,6 +128,7 @@ public class MlbPitchingRankingService {
         var master = api.teams(year, deadline);
         var rows = api.stats(key, false, deadline);
         Set<String> warnings = new LinkedHashSet<>();
+        var issues = java.util.EnumSet.noneOf(FetchIssue.class);
         var transfers = rows.entrySet().stream()
                 .filter(e -> e.getValue().path("numTeams").asInt(0) > 1)
                 .map(Map.Entry::getKey).toList();
@@ -115,13 +136,14 @@ public class MlbPitchingRankingService {
         for (int i = 0; i < transfers.size(); i += MEMBERSHIP_BATCH) {
             // 球団別の成績は合算せず、出場した球団のIDだけを採用します。
             var batch = transfers.subList(i, Math.min(i + MEMBERSHIP_BATCH, transfers.size()));
-            details.putAll(optional(warnings, "移籍情報", deadline, () -> api.memberships(key, batch, deadline)));
+            details.putAll(optional(warnings, issues, FetchIssue.MEMBERSHIP, "移籍情報", deadline,
+                    () -> api.memberships(key, batch, deadline)));
         }
         var names = rows.isEmpty() ? Map.<Long, JsonNode>of()
-                : optional(warnings, "日本語名", deadline, () -> api.names(year, deadline));
+                : optional(warnings, issues, FetchIssue.PROFILE, "日本語名", deadline, () -> api.names(year, deadline));
         var reference = year == current ? master
-                : optional(warnings, "現行球団名", deadline, () -> api.teams(current, deadline));
-        var teams = teams(master, reference, warnings);
+                : optional(warnings, issues, FetchIssue.MEMBERSHIP, "現行球団名", deadline, () -> api.teams(current, deadline));
+        var teams = teams(master, reference, warnings, issues);
         List<MlbPitchingRankingItem> items = new ArrayList<>();
         for (var entry : rows.entrySet()) {
             // アウト数ゼロの投手や野手登板も含め、プロフィール不足で年度合算行が消えないようにします。
@@ -138,6 +160,7 @@ public class MlbPitchingRankingService {
             var clubs = ids.stream().map(teams::get).filter(Objects::nonNull).toList();
             boolean complete = count != null && count > 0 && clubs.size() == count;
             if (!complete) {
+                issues.add(FetchIssue.MEMBERSHIP);
                 warnings.add("所属球団をすべて確認できない選手がいます。");
             }
             String name = text(player, "fullName");
@@ -148,6 +171,7 @@ public class MlbPitchingRankingService {
             Integer age = MlbJsonUtils.calculateAge(text(player, "birthDate"), LocalDate.of(year, 12, 31));
             if (name == null || country == null || position == null || side == null
                     || throwSide == null || age == null) {
+                issues.add(FetchIssue.PROFILE);
                 warnings.add("一部のプロフィールが不明です。");
             }
             var stats = MlbPitchingStats.parse(row.path("stat"));
@@ -158,29 +182,37 @@ public class MlbPitchingRankingService {
                 case MISSING -> warnings.add("一部の投球回が不明です。");
                 case MATCHED -> { }
             }
+            if (stats.inningsStatus() == MlbPitchingStats.InningsStatus.RECOVERED) {
+                issues.add(FetchIssue.RECOVERED_IP);
+            }
             if (stats.incomplete()) {
+                issues.add(FetchIssue.STAT_GAP);
                 warnings.add("一部の投手成績が不明です。");
             }
             items.add(new MlbPitchingRankingItem(playerId, name, japanese(names.get(playerId), name, country),
                     age, position, side, throwSide, country, clubs, complete, stats));
         }
-        return new MlbPitchingSeasonData(key, cache.now(), current, items, teams, List.copyOf(warnings));
+        // APIで全ページと一意なIDを検証済みのAllについて、変換後も全員を保持したことを確認します。
+        return new MlbPitchingSeasonData(key, cache.now(), current, items, teams, List.copyOf(warnings),
+                items.size() == rows.size(), issues);
     }
 
-    private static <T> Map<Long, T> optional(Set<String> warnings, String label, Deadline deadline,
+    private static <T> Map<Long, T> optional(Set<String> warnings, Set<FetchIssue> issues,
+            FetchIssue issue, String label, Deadline deadline,
             Supplier<Map<Long, T>> call) {
         // 補助通信の失敗は警告とし、期限超過や割込みでは処理全体を中止します。
         try {
             return call.get();
         } catch (RuntimeException ex) {
             deadline.remaining();
+            issues.add(issue);
             warnings.add(label + "の取得に失敗しました。");
             return Map.of();
         }
     }
 
     private static Map<Long, MlbPitchingTeamMembership> teams(Map<Long, JsonNode> master,
-            Map<Long, JsonNode> reference, Set<String> warnings) {
+            Map<Long, JsonNode> reference, Set<String> warnings, Set<FetchIssue> issues) {
         // 年度当時と現行の正式名称が一致した球団だけロゴを許可します。
         Map<Long, MlbPitchingTeamMembership> teams = new HashMap<>();
         master.forEach((id, node) -> {
@@ -190,6 +222,7 @@ public class MlbPitchingRankingService {
             Integer division = getBattingStat(node.path("division"), "id");
             require(name != null && league != null && league > 0 && division != null && division > 0);
             if (current == null) {
+                issues.add(FetchIssue.MEMBERSHIP);
                 warnings.add("現行名称を照合できない球団があります。");
             }
             teams.put(id, new MlbPitchingTeamMembership(id, name, text(node, "abbreviation"), league, division,

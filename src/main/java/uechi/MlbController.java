@@ -3,6 +3,7 @@ package uechi;
 import uechi.assets.AssetReference;
 import uechi.assets.MlbAssetModelAssembler;
 import uechi.comparisons.hitting.MlbHittingComparisonNavigation;
+import uechi.comparisons.pitching.MlbPitchingComparisonNavigation;
 import uechi.players.MlbPlayerListNavigation;
 import uechi.rankings.hitting.MlbHittingRankingCache;
 import uechi.rankings.hitting.MlbHittingRankingNavigation;
@@ -24,6 +25,7 @@ import java.util.stream.IntStream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.HandlerMapping;
 
 /**
@@ -47,7 +50,7 @@ import org.springframework.web.servlet.HandlerMapping;
  * ポストシーズン画面では対応年度を検証してトーナメントの表示情報を渡し、詳細画面との往復で選択年度を保持します。
  *
  * 【作成日】2026-10-21
- * 【最終更新日】2026-12-22
+ * 【最終更新日】2026-12-23
  *
  * @author masa
  * @version 1.0
@@ -140,6 +143,17 @@ public class MlbController {
     void preparePlayerListReturn(HttpServletRequest request, Model model) {
         // 選手の取得成否にかかわらず、遷移元ごとに独立した復帰条件を準備します。
         if (!PLAYER_DETAIL_PATH.equals(request.getAttribute(HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE))) {
+            return;
+        }
+        // 投手比較を含む遷移元の重複を拒否し、選手取得前に復帰条件を確定します。
+        String[] sources = request.getParameterValues("from");
+        if (sources != null && java.util.Arrays.asList(sources).contains("pitchingComparison")) {
+            if (sources.length != 1) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+            }
+            var path = (Map<?, ?>) request.getAttribute(HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE);
+            model.addAttribute("pitchingComparisonReturn", MlbPitchingComparisonNavigation.returnUrl(
+                    request.getParameterMap(), (String) path.get("playerId")));
             return;
         }
         if ("hittingComparison".equals(request.getParameter("from"))) {
@@ -390,7 +404,7 @@ public class MlbController {
      * @param playerId URLのパスに含まれるMLBの選手識別ID
      * @param teamId 戻り先のチームID。未指定の場合はnull
      * @param season 遷移元で選択した年度。未指定の場合はnull
-     * @param from 戻り先の判定に使用する遷移元。野手比較はhittingComparison
+     * @param from 戻り先の判定に使用する遷移元。野手比較はhittingComparison、投手比較はpitchingComparison
      * @param league チーム一覧のリーグ絞り込み。from=teamsの場合に検証して保持
      * @param division チーム一覧の地区絞り込み。from=teamsの場合に検証して保持
      * @param postseasonSeason ポストシーズンの年度。未指定または不正な場合は無効

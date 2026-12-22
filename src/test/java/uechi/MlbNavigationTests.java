@@ -32,7 +32,7 @@ import org.springframework.test.web.servlet.MvcResult;
  * ポストシーズン連携と既存の通常試合・順位表の画面遷移の回帰確認に使用します。
  *
  * 【作成日】2026-11-30
- * 【最終更新日】2026-12-21
+ * 【最終更新日】2026-12-22
  *
  * @author masa
  * @version 1.0
@@ -513,7 +513,7 @@ class MlbNavigationTests {
         String sidebar = Pattern.compile("<aside class=\"app-sidebar\" id=\"app-sidebar\">.*?</aside>", Pattern.DOTALL)
                 .matcher(rendered).results().findFirst().orElseThrow().group();
         assertEquals(List.of("/mlb", "/mlb/standings", "/mlb/postseason", "/mlb/teams", "/mlb/players",
-                "/mlb/rankings/hitting", "/mlb/rankings/pitching", "/mlb/comparisons/hitting"),
+                "/mlb/rankings/hitting", "/mlb/rankings/pitching", "/mlb/comparisons/hitting", "/mlb/comparisons/pitching"),
                 links(sidebar, "/mlb"));
         assertEquals(1, Pattern.compile("aria-current=\"page\"").matcher(sidebar).results().count());
         assertEquals(1, Pattern.compile("class=\"app-nav-link is-active\"").matcher(sidebar).results().count());
@@ -696,7 +696,7 @@ class MlbNavigationTests {
         String sidebar = Pattern.compile("<aside class=\"app-sidebar\" id=\"app-sidebar\">.*?</aside>", Pattern.DOTALL)
                 .matcher(rendered).results().findFirst().orElseThrow().group();
         assertEquals(List.of("/mlb", "/mlb/standings", "/mlb/postseason", "/mlb/teams", "/mlb/players",
-                "/mlb/rankings/hitting", "/mlb/rankings/pitching", "/mlb/comparisons/hitting"),
+                "/mlb/rankings/hitting", "/mlb/rankings/pitching", "/mlb/comparisons/hitting", "/mlb/comparisons/pitching"),
                 links(sidebar, "/mlb"));
         assertEquals(1, Pattern.compile("aria-current=\"page\"").matcher(rendered).results().count());
         assertEquals(1, Pattern.compile("class=\"app-nav-link is-active\"").matcher(rendered).results().count());
@@ -1576,7 +1576,7 @@ class MlbNavigationTests {
         String sidebar = Pattern.compile("<aside class=\"app-sidebar\" id=\"app-sidebar\">.*?</aside>", Pattern.DOTALL)
                 .matcher(rendered).results().findFirst().orElseThrow().group();
         assertEquals(List.of("/mlb", "/mlb/standings", "/mlb/postseason", "/mlb/teams", "/mlb/players",
-                "/mlb/rankings/hitting", "/mlb/rankings/pitching", "/mlb/comparisons/hitting"),
+                "/mlb/rankings/hitting", "/mlb/rankings/pitching", "/mlb/comparisons/hitting", "/mlb/comparisons/pitching"),
                 links(sidebar, "/mlb"));
     }
 

@@ -17,7 +17,7 @@ import uechi.MlbJsonUtils;
  * 投手成績の実値と未取得値を区別し、比較に必要な分数を整数精度で求めます。
  *
  * 【作成日】2026-12-18
- * 【最終更新日】2026-12-18
+ * 【最終更新日】2026-12-22
  *
  * @author masa
  * @version 1.0
@@ -36,7 +36,12 @@ public record MlbPitchingStats(
     /** IPとOUTが一致した状態と、補完・矛盾・両方欠損を区別します。 */
     public enum InningsStatus { MATCHED, RECOVERED, CONFLICT, MISSING }
 
-    static MlbPitchingStats parse(JsonNode node) {
+    /**
+     * 年度合算行から投球回の整合性を確認し、利用可能な投手成績を取り出します。
+     * @param node 投手成績のstatノード
+     * @return 年度成績と投球回の検証結果
+     */
+    public static MlbPitchingStats parse(JsonNode node) {
         // IPの端数をアウトに変換し、整数OUTと矛盾する場合は両方を無効にします。
         var ip = node.path(IP.key);
         Integer converted = ip.isString() ? parseOuts(ip.asString()) : null;

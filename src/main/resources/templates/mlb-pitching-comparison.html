@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>MLB 投手選手比較</title>
+    <link rel="stylesheet" th:href="@{/css/layout.css}">
+    <link rel="stylesheet" th:href="@{/css/components.css}">
+    <link rel="stylesheet" th:href="@{/css/pages/hitting-comparison.css}">
+    <link rel="stylesheet" th:href="@{/css/pages/pitching-comparison.css}">
+    <script defer th:src="@{/js/layout.js}"></script>
+    <script defer th:if="${rows != null}" th:src="@{/vendor/chart.js/4.6.3/chart.umd.min.js}"></script>
+    <script defer th:src="@{/js/pitching-comparison.js}"></script>
+</head>
+<body class="app-layout">
+<header th:replace="~{fragments/header :: header}"></header>
+<aside th:replace="~{fragments/sidebar :: sidebar('pitchingComparison')}"></aside>
+<main class="app-main comparison" id="main-content" tabindex="0">
+    <h1>MLB 投手選手比較</h1>
+    <section class="app-card">
+        <form id="seasons" method="get" th:action="@{/mlb/comparisons/pitching}">
+            <label th:each="slot : ${slots}"><span th:text="|${slot.key} 年度|"></span>
+                <select class="app-select" th:name="|season${slot.key}|">
+                    <option th:each="y : ${years}" th:selected="${slot.year == y}" th:value="${y}" th:text="|${y}年|"></option>
+                </select>
+            </label>
+            <label>共通区分
+                <select class="app-select" name="gameType">
+                    <option value="R" th:selected="${gameType == 'R'}">レギュラーシーズン</option>
+                    <option value="P" th:selected="${gameType == 'P'}">ポストシーズン</option>
+                </select>
+            </label>
+            <button class="app-button app-button-secondary">候補を更新</button>
+        </form>
+        <p id="loading" role="status"></p>
+        <p>年度・区分を変更したら「候補を更新」を押してください。同じ投手は異なる年度で比較できます。</p>
+        <form id="players" method="get" th:action="@{/mlb/comparisons/pitching}">
+            <input type="hidden" name="gameType" th:value="${gameType}">
+            <div class="pair">
+                <div class="slot" th:each="slot : ${slots}">
+                    <input type="hidden" th:name="|season${slot.key}|" th:value="${slot.year}">
+                    <label th:for="|player${slot.key}|" th:text="|投手 ${slot.key}　${slot.year}年|"></label>
+                    <input type="search" class="app-input" hidden placeholder="英語名・日本語名で絞り込み" th:aria-label="|投手${slot.key}を検索|">
+                    <select required class="app-select" th:id="|player${slot.key}|" th:name="|player${slot.key}|">
+                        <option value="">投手を選択</option>
+                        <option th:each="entry : ${slot.options}" th:value="${entry.key}" th:selected="${entry.key == slot.id}" th:text="${entry.value}"></option>
+                    </select>
+                    <small th:text="${slot.status}"></small>
+                    <span role="alert" th:if="${slot.message}" th:text="${slot.message}"></span>
+                </div>
+            </div>
+            <button class="app-button app-button-primary">比較する</button>
+            <button type="button" hidden id="swap" class="app-button app-button-secondary">A・Bを入れ替え</button>
+            <noscript th:if="${swapped != null}">
+                <a th:href="@{/mlb/comparisons/pitching(seasonA=${swapped.seasonA},seasonB=${swapped.seasonB},gameType=${gameType},playerA=${swapped.playerA},playerB=${swapped.playerB})}">A・Bを入れ替え</a>
+            </noscript>
+            <span id="feedback" role="status"></span>
+        </form>
+        <p role="alert" th:each="warning : ${warnings}" th:text="${warning}"></p>
+    </section>
+    <div th:if="${rows != null}" id="results" th:attr="data-chart=${chart}">
+        <div class="pair">
+            <section class="app-card identity" th:each="side,i : ${sides}" th:with="card=${cards[i.index]},item=${side.item}">
+                <div>
+                    <strong th:text="|投手 ${i.first ? 'A' : 'B'}　${side.season}年 / ${gameType}|"></strong>
+                    <span class="role" th:text="${card.role}"></span>
+                </div>
+                <th:block th:if="${item != null}">
+                    <a class="comparison-player" th:href="@{${'/mlb/player/' + side.playerId + '?' + detailQuery}}">
+                        <h2 th:text="${item.japaneseName ?: (item.fullName ?: ('#' + side.playerId))}"></h2>
+                        <div th:if="${item.japaneseName != null}" th:text="${item.fullName}"></div>
+                    </a>
+                    <div class="team" th:each="team : ${item.teams}" th:with="logo=${logos[team.teamId]}">
+                        <img class="team-logo team-logo-table" th:if="${team.logoAllowed and logo?.available == true}" th:src="@{${logo.url}}" alt="">
+                        <span th:text="${team.name + (team.abbreviation == null ? '' : ' (' + team.abbreviation + ')')}"></span>
+                    </div>
+                    <p><span th:if="${item.age != null}" th:text="|年度末 ${item.age}歳　|"></span><span th:text="${card.hands}"></span></p>
+                    <dl class="summary">
+                        <div th:each="row : ${highlights}">
+                            <dt th:text="${row.label}"></dt><dd th:text="${i.first ? row.a : row.b}"></dd>
+                        </div>
+                    </dl>
+                </th:block>
+                <p th:if="${item == null}" th:text="${slots[i.index].message ?: '成績を表示できません。'}"></p>
+                <small th:text="${card.status}"></small>
+            </section>
+        </div>
+        <p id="fallback" role="status">グラフを表示できません。評価明細と詳細成績比較表をご覧ください。</p>
+        <noscript>JavaScriptが無効です。投手の選択・比較と評価明細の確認は引き続き利用できます。</noscript>
+        <section class="app-card">
+            <h2>投球の特徴</h2>
+            <p>MLB公式の規定投球回と異なる独自基準です。年度・役割ごとの集団内での相対評価で、異年度・異役割の点差は絶対的な能力差を示しません。</p>
+            <p th:if="${gameType == 'P'}" class="reference">ポストシーズンは全軸が参考評価です。</p>
+            <div th:if="${radarVisible}" class="plot radar"><canvas id="radar" aria-label="投手の相対評価"></canvas></div>
+            <p th:unless="${radarVisible}" class="reference">共通の有効軸が3未満のためレーダーチャートを表示できません。各指標の評価理由をご確認ください。</p>
+            <details th:open="${!radarVisible}" id="evaluation">
+                <summary>評価明細・基準人数（100点満点）</summary>
+                <div class="pair">
+                    <div th:each="card,i : ${cards}">
+                        <h3 th:text="|${i.first ? 'A' : 'B'}　${sides[i.index].season}年　${card.role}　${card.minimum}|"></h3>
+                        <p class="reference" th:each="reason : ${card.reasons}" th:text="${reason}"></p>
+                        <table class="evaluation">
+                            <thead><tr><th>軸</th><th>実成績</th><th>評価点</th><th>人数</th></tr></thead>
+                            <tbody><tr th:each="axis : ${card.details}">
+                                <th scope="row" th:text="${axis.label}"></th>
+                                <td th:text="${axis.actual}"></td>
+                                <td><span th:text="${axis.score}"></span><small class="reference" th:text="${axis.note}"></small></td>
+                                <td th:text="${axis.population}"></td>
+                            </tr></tbody>
+                        </table>
+                    </div>
+                </div>
+            </details>
+        </section>
+        <div class="pair">
+            <section class="app-card">
+                <h2>年度別成績</h2>
+                <select class="app-select" id="metric" aria-label="年度別成績の指標" disabled>
+                    <option th:each="m : ${metrics}" th:value="${m.key}" th:text="${m.value}"></option>
+                </select>
+                <p>大きな点は比較対象年度です。未登板・欠損・取得失敗の年度は線をつなぎません。</p>
+                <div class="plot"><canvas id="line" aria-label="年度別成績"></canvas></div>
+                <p id="line-info" role="status"></p>
+                <p th:each="line : ${lines}" th:text="${line}"></p>
+            </section>
+            <section class="app-card">
+                <h2>主要8指標比較</h2>
+                <p>↓ は低いほど良い指標です。目盛りは指標ごとに異なります。W・K・IPは役割や登板機会にも左右され、IPは投球量を表します。</p>
+                <div class="bar" th:each="bar : ${bars}" th:with="key=${bar.metric.name()},label=${#strings.replace(key,'_','/')}">
+                    <strong th:text="${label + ((key == 'ERA' or key == 'WHIP' or key == 'BB_9' or key == 'HR_9') ? '↓' : '')}"></strong>
+                    <div><canvas th:aria-label="${label}" th:attr="data-key=${key}"></canvas></div>
+                    <output><span th:text="|A ${bar.a.text}|"></span><span th:text="|B ${bar.b.text}|"></span></output>
+                </div>
+            </section>
+        </div>
+        <p>「-」は成績の欠損・取得失敗・分母が0で未算出の場合を表します。正常な0は数値で表示します。</p>
+        <section class="app-card">
+            <h2>詳細成績比較表</h2>
+            <div class="table-scroll"><table id="stats">
+                <thead><tr><th scope="col">指標</th>
+                    <th scope="col" th:each="s,i : ${sides}" th:text="|${i.first ? 'A' : 'B'} · ${s.season}年 ${gameType} ${s.item?.fullName ?: '-'}|"></th>
+                </tr></thead>
+                <tbody><tr th:each="row,i : ${rows}">
+                    <th scope="row"><span th:text="${row.label}"></span> <small th:text="${descriptions[i.index].description}"></small></th>
+                    <td th:text="${row.a}"></td><td th:text="${row.b}"></td>
+                </tr></tbody>
+            </table></div>
+        </section>
+    </div>
+    <footer th:replace="~{fragments/footer :: footer}"></footer>
+</main>
+</body>
+</html>

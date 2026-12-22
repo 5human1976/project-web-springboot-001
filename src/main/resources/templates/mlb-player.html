@@ -13,7 +13,7 @@
 </head>
 <body class="app-layout">
     <header th:replace="~{fragments/header :: header}"></header>
-    <aside th:replace="~{fragments/sidebar :: sidebar(${comparisonReturn != null ? 'comparison' : pitchingReturn != null ? 'pitching' : hittingReturn != null ? 'hitting' : listReturn != null ? 'players' : (teamId != null and from == 'teams' ? 'teams' : (teamId != null and from == 'standings' ? 'standings' : (gamePk != null and postseasonReturn ? 'postseason' : 'games')))})}"></aside>
+    <aside th:replace="~{fragments/sidebar :: sidebar(${pitchingComparisonReturn != null ? 'pitchingComparison' : comparisonReturn != null ? 'comparison' : pitchingReturn != null ? 'pitching' : hittingReturn != null ? 'hitting' : listReturn != null ? 'players' : (teamId != null and from == 'teams' ? 'teams' : (teamId != null and from == 'standings' ? 'standings' : (gamePk != null and postseasonReturn ? 'postseason' : 'games')))})}"></aside>
     <main class="app-main" id="main-content" tabindex="0">
         <h1>MLB 選手詳細</h1>
         <p th:if="${errorMessage != null}" th:text="${errorMessage}" class="app-alert app-alert-error" role="alert"></p>
@@ -67,18 +67,21 @@
             </th:block>
         </section>
 
-        <a th:if="${comparisonReturn == null and pitchingReturn == null and hittingReturn == null and teamId != null and from == 'teams'}"
-           th:href="@{/mlb/team/{teamId}(teamId=${teamId}, season=${season}, from=${from}, league=${league}, division=${division}, postseasonSeason=${postseasonSeason}, gamePk=${gamePk}, targetDate=${targetDate})}" class="app-button app-button-secondary">← チーム詳細へ戻る</a>
-        <a th:if="${comparisonReturn == null and pitchingReturn == null and hittingReturn == null and teamId != null and from != 'teams'}"
-           th:href="@{/mlb/team/{teamId}(teamId=${teamId}, season=${season}, from=${from}, postseasonSeason=${postseasonSeason}, gamePk=${gamePk}, targetDate=${targetDate})}" class="app-button app-button-secondary">← チーム詳細へ戻る</a>
-        <a th:if="${comparisonReturn == null and pitchingReturn == null and hittingReturn == null and teamId == null and gamePk != null}"
-           th:href="@{/mlb/game/{gamePk}(gamePk=${gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}" class="app-button app-button-secondary">← 試合詳細へ戻る</a>
-        <p th:if="${listWarning != null}" th:text="${listWarning}" class="app-alert" role="alert"></p>
-        <a th:if="${listReturn != null}" th:href="@{${listReturn}}" class="app-button app-button-secondary">← 選手一覧へ戻る</a>
-        <a th:if="${hittingReturn != null}" th:href="@{${hittingReturn}}" class="app-button app-button-secondary">← 打撃成績ランキングへ戻る</a>
-        <a th:if="${comparisonReturn != null}" th:href="@{${comparisonReturn}}" class="app-button app-button-secondary">← 野手選手比較へ戻る</a>
-        <a th:if="${pitchingReturn != null}" th:href="@{${pitchingReturn}}" class="app-button app-button-secondary">← 投手成績ランキングへ戻る</a>
-        <a th:if="${comparisonReturn == null and pitchingReturn == null and hittingReturn == null and listReturn == null and teamId == null and gamePk == null}" th:href="@{/mlb}" class="app-button app-button-secondary">← 試合一覧へ戻る</a>
+        <a th:if="${pitchingComparisonReturn != null}" th:href="@{${pitchingComparisonReturn}}" class="app-button app-button-secondary">← 投手選手比較へ戻る</a>
+        <th:block th:if="${pitchingComparisonReturn == null}">
+            <a th:if="${comparisonReturn == null and pitchingReturn == null and hittingReturn == null and teamId != null and from == 'teams'}"
+               th:href="@{/mlb/team/{teamId}(teamId=${teamId}, season=${season}, from=${from}, league=${league}, division=${division}, postseasonSeason=${postseasonSeason}, gamePk=${gamePk}, targetDate=${targetDate})}" class="app-button app-button-secondary">← チーム詳細へ戻る</a>
+            <a th:if="${comparisonReturn == null and pitchingReturn == null and hittingReturn == null and teamId != null and from != 'teams'}"
+               th:href="@{/mlb/team/{teamId}(teamId=${teamId}, season=${season}, from=${from}, postseasonSeason=${postseasonSeason}, gamePk=${gamePk}, targetDate=${targetDate})}" class="app-button app-button-secondary">← チーム詳細へ戻る</a>
+            <a th:if="${comparisonReturn == null and pitchingReturn == null and hittingReturn == null and teamId == null and gamePk != null}"
+               th:href="@{/mlb/game/{gamePk}(gamePk=${gamePk}, targetDate=${targetDate}, from=${from}, postseasonSeason=${postseasonSeason})}" class="app-button app-button-secondary">← 試合詳細へ戻る</a>
+            <p th:if="${listWarning != null}" th:text="${listWarning}" class="app-alert" role="alert"></p>
+            <a th:if="${listReturn != null}" th:href="@{${listReturn}}" class="app-button app-button-secondary">← 選手一覧へ戻る</a>
+            <a th:if="${hittingReturn != null}" th:href="@{${hittingReturn}}" class="app-button app-button-secondary">← 打撃成績ランキングへ戻る</a>
+            <a th:if="${comparisonReturn != null}" th:href="@{${comparisonReturn}}" class="app-button app-button-secondary">← 野手選手比較へ戻る</a>
+            <a th:if="${pitchingReturn != null}" th:href="@{${pitchingReturn}}" class="app-button app-button-secondary">← 投手成績ランキングへ戻る</a>
+            <a th:if="${comparisonReturn == null and pitchingReturn == null and hittingReturn == null and listReturn == null and teamId == null and gamePk == null}" th:href="@{/mlb}" class="app-button app-button-secondary">← 試合一覧へ戻る</a>
+        </th:block>
         <footer th:replace="~{fragments/footer :: footer}"></footer>
     </main>
 
